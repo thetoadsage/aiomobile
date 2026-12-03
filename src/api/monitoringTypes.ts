@@ -14,15 +14,25 @@ export interface TaskState {
 }
 export interface TasksSnapshot { tasks: TaskState[]; instanceId: string }
 export type LibraryStatus = 'queued' | 'inspecting' | 'available' | 'degraded' | 'failed' | 'streaming';
+export type LibraryFilter = LibraryStatus | 'active';
 export interface LibraryFile { name?: string; size: number; path?: string; category?: string; streamable?: boolean }
 export interface LibraryEntry {
-  nzbHash: string; name?: string; size?: number; files: LibraryFile[]; status: LibraryStatus;
-  failReason?: string; errorCode?: string; failCount: number; addedAt: string; lastUsedAt: string;
+  nzbHash: string; name?: string; size?: number; files: LibraryFile[]; fileCount?: number; status: LibraryStatus;
+  failReason?: string; errorCode?: string; failCount: number; addedAt: string | number; lastUsedAt: string | number;
   owner?: string; origin: 'playback' | 'dashboard' | 'sabnzbd'; importMs?: number;
   lastCheckedAt?: number; nextCheckAt?: number | null; checkCount: number; blocked: boolean;
-  probedFiles?: number; probeableFiles?: number;
+  probedFiles?: number; probeableFiles?: number; protected?: boolean;
 }
-export interface LibrarySnapshot { entries: LibraryEntry[]; total: number }
+export interface LibrarySnapshot { entries: LibraryEntry[]; total: number; engine?: true }
+export interface EngineStatus {
+  program: { running: boolean; info?: { version: string; uptimeMs: number } };
+  engines: { usenet: {
+    state: 'off' | 'stopped' | 'running' | 'failed';
+    route: { via: 'direct' | 'proxy' | 'wireguard'; live?: { tunnel: { up: boolean } | null } };
+  } };
+  library: { usenet: { total: number; importing: number } };
+  disk: { usenet: { cache: number; nzbs: number; rebuilt: number } | null };
+}
 export type ProbeOutcome = 'stored' | 'applied' | 'empty' | 'failed' | 'timeout' | 'cancelled';
 export interface MediaSummary {
   stored: { total: number; lastDay: number; byOrigin: { origin: string; files: number; lastDay: number }[] };

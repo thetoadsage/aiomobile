@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { systemMetrics, tasksSnapshot, mediaSummary, mediaLive, librarySnapshot } from '../monitoring-fixtures';
+import { systemMetrics, tasksSnapshot, mediaSummary, mediaLive, librarySnapshot, engineLibraryRow, engineStatus } from '../monitoring-fixtures';
+import { liveUsenet } from '../fixtures';
 const health=['system','warnings'];
 test.beforeEach(async({context})=>{await context.request.get('/fixture/login');});
 test('Overview shows truthful system readings, masks warnings, and preserves customization',async({page})=>{
@@ -152,4 +153,63 @@ test('light and dark monitoring views fit narrow phones and desktop with long da
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
   }
+});
+
+test('nightly Library refreshes release counts on change and loads files when opened',async({page})=>{
+  let releaseName = 'Nightly release';
+  let fileRequests = 0;
+  let notificationRequests = 0;
+  let sendChange!: () => void;
+  const change = new Promise<void>(resolve => {sendChange = resolve;});
+  await page.route('**/dashboard/engine/library?*',route=>{
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('kind')).toBe('usenet');
+    const states = params.get('states');
+    const items = !states || states === 'active' ? [{...engineLibraryRow,name:releaseName}] : [];
+    return route.fulfill({json:{success:true,data:{total:items.length,items}}});
+  });
+  await page.route('**/dashboard/engine/library/stream',async route=>{
+    if (notificationRequests++) return route.abort();
+    await change;
+    return route.fulfill({contentType:'text/event-stream',body:'data: {"type":"change"}\n\n'});
+  });
+  await page.route('**/dashboard/usenet/library/nightly-release/files',route=>{
+    fileRequests++;
+    return route.fulfill({json:{success:true,data:{files:[{name:'Episode.mkv',size:1048576,streamable:true}]}}});
+  });
+  await page.goto('/mobile/#library');
+  const card = page.locator('.library-entry');
+  const active = page.getByRole('button',{name:'Active 1',exact:true});
+  await expect(active).toBeVisible();
+  await active.click();
+  await expect(card).toContainText('Nightly release');
+  await expect(card).toContainText('Inspecting');
+  expect(fileRequests).toBe(0);
+  await card.getByText('Release details & files',{exact:true}).click();
+  await expect(card).toContainText('Episode.mkv');
+  await expect(card).toContainText('Protected');
+  await expect(card).toContainText('Download client');
+  expect(fileRequests).toBe(1);
+  releaseName = 'Refreshed by notification';
+  const countsRefresh = page.waitForRequest(url => url.url().includes('/engine/library?') && new URL(url.url()).searchParams.get('limit') === '1');
+  sendChange();
+  await countsRefresh;
+  await expect(card).toContainText(releaseName);
+  await expect(card).toContainText('Episode.mkv');
+});
+
+test('Usenet shows nightly engine status and supported queue metrics',async({page})=>{
+  await page.route('**/dashboard/engine/status',route=>route.fulfill({json:{success:true,data:engineStatus}}));
+  const live = {...liveUsenet,pool:{...liveUsenet.pool,globalDownloadsInUse:4,globalDownloadsOnWire:4,globalDownloadsWaiting:3}};
+  await page.route('**/dashboard/usenet/live',route=>route.fulfill({json:{success:true,data:live}}));
+  await page.route('**/dashboard/usenet/live/stream',route=>route.abort());
+  await page.goto('/mobile/#usenet');
+  const section = page.locator('section').filter({has:page.getByRole('heading',{name:'Usenet engine',exact:true})});
+  await expect(section).toContainText('1.2.1');
+  await expect(section).toContainText('WireGuard · Up');
+  await expect(section).not.toContainText('fixture-private-endpoint');
+  await section.getByText('Runtime & disk usage',{exact:true}).click();
+  await expect(section).toContainText('1 MB');
+  await expect(page.locator('.connections-summary')).toContainText('4 on the wire · 3 waiting for capacity');
+  await expect(page.locator('.connections-summary')).not.toContainText('queued with capacity');
 });

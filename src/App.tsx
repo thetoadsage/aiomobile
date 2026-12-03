@@ -94,7 +94,7 @@ export default function App() {
     <div className={`page page-${page.split('/')[0]}`}>
       <LivePages page={page} settings={settings} id={id} loginUrl={loginUrl} reportConnection={reportConnection} save={setSettings}/>
       {page==='logs' && <Logs settings={settings} loginUrl={loginUrl} reportConnection={reportLogs}/>}
-      {page==='library' && <Library settings={settings} loginUrl={loginUrl}/>}
+      {page==='library' && <Library key={settings.baseUrl} settings={settings} loginUrl={loginUrl}/>}
       {page==='media-info' && <MediaInfo settings={settings} loginUrl={loginUrl}/>}
       {page==='addons' && <Addons settings={settings} loginUrl={loginUrl}/>}
       {page==='background-tasks' && <BackgroundTasks settings={settings} loginUrl={loginUrl}/>}
@@ -129,7 +129,7 @@ function LivePages({page,settings,id,loginUrl,reportConnection,save}:{page:strin
   if(page==='overview')return <Overview positions={positions} system={system} warnings={warnings} streams={streams} usenet={usenet} bandwidth={bandwidth} loginUrl={loginUrl} open={openStream} navigate={showStreams} stats={stats} settings={settings} save={save}/>;
   if(page==='streams')return <StreamPage positions={positions} resource={streams} loginUrl={loginUrl} open={openStream} settings={settings}/>;
   if(page.startsWith('stream/'))return <StreamDetailPage positions={positions} key={id} id={id} resource={streams} base={settings.baseUrl} loginUrl={loginUrl}/>;
-  if(page==='usenet')return <UsenetPage resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl} open={openProvider}/>;
+  if(page==='usenet')return <UsenetPage settings={settings} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl} open={openProvider}/>;
   if(page.startsWith('provider/'))return <ProviderPage key={id} id={id} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl}/>;
   return null;
 }

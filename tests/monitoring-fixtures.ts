@@ -15,3 +15,17 @@ export const probeAttempts:MediaPage<ProbeAttempt>={total:24,capped:false,items:
 export const mediaFiles:MediaPage<MediaFile>={total:1,capped:false,items:[{file:'Planet.Earth.II.mkv',nzbName:'Planet.Earth.II.2160p',origin:'local',updatedAt:now,size:4*1024**3,info:{container:'matroska',duration:3000,bitrate:12000000,chapters:true,tracks:[{index:0,type:'video',codec:'hevc',width:3840,height:2160,bitDepth:10,hdr:['DV','HDR10'],avgFps:23.976},{index:1,type:'audio',codec:'truehd',profile:'Dolby Atmos',language:'eng',channels:6,channelLayout:'5.1',sampleRate:48000,default:true,original:true,commentary:true},{index:2,type:'subtitle',codec:'subrip',language:'eng',forced:true}]}}]};
 
 export const serverVersion:ServerVersion={version:'2.35.0',tag:'v2.35.0',channel:'stable',commit:'a'.repeat(40),buildTime:'2026-09-26T12:00:00Z'};
+
+export const engineLibraryRow = {
+  kind:'usenet', id:'nightly-release', name:'Nightly release', size:1048576,
+  state:'active', origin:'arr', addedAt:1796306400000, lastUsedAt:1796306400000,
+  files:1, blocked:false, protected:true, probeableFiles:1, probedFiles:0,
+  usenet:{status:'inspecting',failCount:0,checkCount:0,nextCheckAt:null,password:'fixture-nzb-password'},
+};
+
+export const engineStatus = {
+  program:{running:true,info:{version:'1.2.1',uptimeMs:7200000}},
+  engines:{usenet:{state:'running',route:{via:'wireguard',live:{tunnel:{up:true,endpoint:'fixture-private-endpoint'}}}}},
+  library:{usenet:{total:24,importing:2}},
+  disk:{usenet:{cache:1048576,nzbs:32768,rebuilt:2048}},
+};

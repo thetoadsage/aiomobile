@@ -25,11 +25,12 @@ export function ProviderConnections({ resource, stats, open }: {
   const orderedGroups = [...groups.values()].sort((a, b) => Number(a.backup) - Number(b.backup) || (a.priority ?? Infinity) - (b.priority ?? Infinity));
   const regularGroups = orderedGroups.filter(group => !group.backup && group.priority !== undefined);
   const stale = !!resource.error || resource.mode === 'disconnected' || resource.mode === 'background';
+  const reserved = pool ? pool.globalDownloadsInUse - pool.globalDownloadsOnWire : 0;
   return <Section title="Live connections" action={<span className="muted">{pool ? count(pool.providers.length) : '—'} providers</span>}>
     <div className="provider-connections">
       {pool && <p className="connections-summary">
-        {stale && 'Last snapshot · '}{count(pool.globalDownloadsOnWire)} on the wire · {count(Math.max(0, pool.globalDownloadsInUse - pool.globalDownloadsOnWire))} queued with capacity
-        {pool.globalDownloadsWaiting > 0 && ` · ${count(pool.globalDownloadsWaiting)} waiting for capacity`}
+        {stale && 'Last snapshot · '}{count(pool.globalDownloadsOnWire)} on the wire · {count(pool.globalDownloadsWaiting)} waiting for capacity
+        {reserved > 0 && ` · ${count(reserved)} queued with capacity`}
       </p>}
       {!pool ? <p>{resource.loading ? 'Loading provider connections…' : 'Provider connections unavailable.'}</p>
         : !pool.providers.length ? <p>No providers in the pool. Connections open on demand.</p>

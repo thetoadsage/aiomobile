@@ -597,7 +597,7 @@ button:active:not(:disabled), .button:active { transform: translateY(1px); }
 .library-status-strip [data-status=failed] { --status-color: var(--red); }
 .library-status-strip [data-status=queued] { --status-color: var(--muted); }
 .library-status-strip [data-status=inspecting] { --status-color: color-mix(in srgb, var(--text) 70%, var(--surface-inset)); }
-.library-status-strip [data-status=streaming] { --status-color: var(--accent); }
+.library-status-strip :is([data-status=streaming], [data-status=active]) { --status-color: var(--accent); }
 .library-status-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .library-status-filters button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; font-size: 12px; font-weight: 500; }
 .library-status-filters button[aria-pressed=true] { border-color: var(--control-line); background: var(--surface-inset); }

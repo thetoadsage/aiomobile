@@ -19,9 +19,9 @@ export function diagnosticSource(path: string): Entry['source'] {
   if(path.startsWith('/system')) return 'System';
   if(path.startsWith('/tasks')) return 'Tasks';
   if(path.startsWith('/media-info')) return 'Media Info';
-  if(path.startsWith('/usenet/library')) return 'Library';
+  if(path.startsWith('/usenet/library') || path.startsWith('/engine/library') || path.startsWith('/library')) return 'Library';
   if(path.startsWith('/logs')) return 'Logs';
-  if(path.startsWith('/usenet')) return 'Usenet';
+  if(path.startsWith('/usenet') || path === '/engine/status') return 'Usenet';
   if(path.startsWith('/streams/live') || path.startsWith('/streams/sessions')) return 'Streams';
   return 'History';
 }

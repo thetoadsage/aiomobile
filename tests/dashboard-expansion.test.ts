@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { request, validSnapshot } from '../src/api/client';
+import { createLibraryLoader, loadLibraryCounts } from '../src/api/library';
 import { prepareMonitoring } from '../src/api/monitoring';
-import { librarySnapshot, mediaSummary, mediaLive, probeAttempts, mediaFiles, systemMetrics, tasksSnapshot } from './monitoring-fixtures';
+import { librarySnapshot, mediaSummary, mediaLive, probeAttempts, mediaFiles, systemMetrics, tasksSnapshot, engineLibraryRow, engineStatus } from './monitoring-fixtures';
 afterEach(()=>vi.unstubAllGlobals());
 describe('read-only dashboard contracts',()=>{
   it.each([
@@ -29,5 +30,48 @@ describe('read-only dashboard contracts',()=>{
     expect(JSON.stringify(prepareMonitoring('/media-info/probes',probeAttempts))).not.toContain('fixture-probe-secret');
     expect(prepareMonitoring('/media-info/live',{...mediaLive,jobs:[{...mediaLive.jobs[0],releaseKey:'unneeded-key'}]})).not.toHaveProperty('jobs.0.releaseKey');
     expect(prepareMonitoring('/media-info/files',{...mediaFiles,items:[{...mediaFiles.items[0],keys:['unneeded-key'],releaseKey:'unneeded-key'}]})).not.toHaveProperty('items.0.keys');
+  });
+});
+
+describe('nightly Usenet dashboard contracts',()=>{
+  const reply = (data:unknown,status=200) => new Response(JSON.stringify({success:status===200,data}),{status});
+  it('uses the nightly library states and strips nested credentials',async()=>{
+    const fetcher = vi.fn((url:string)=> {
+      const params = new URL(url,'https://fixture.test').searchParams;
+      const active = params.get('states') === 'active';
+      return Promise.resolve(reply({total:active ? 1 : 0,items:active ? [engineLibraryRow] : []}));
+    });
+    vi.stubGlobal('fetch',fetcher);
+    const data = await createLibraryLoader()('','/library?statuses=active&offset=20&q=Test');
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/dashboard/engine/library?offset=20&q=Test&kind=usenet&states=active');
+    expect(data).toMatchObject({engine:true,total:1,entries:[{status:'inspecting',origin:'sabnzbd',fileCount:1,files:[],addedAt:1796306400000}]});
+    expect(JSON.stringify(data)).not.toContain('fixture-nzb-password');
+    const counts = await loadLibraryCounts('','/library/counts?source=engine');
+    expect(counts).toContainEqual({status:'active',total:1});
+    expect(counts).toHaveLength(5);
+    expect(fetcher.mock.calls.some(([url])=>url.includes('states=ready'))).toBe(true);
+  });
+
+  it('falls back on a missing route and keeps authorization failures visible',async()=>{
+    const fetcher = vi.fn((url:string) => Promise.resolve(url.includes('/engine/') ? reply(null,404) : reply(librarySnapshot)));
+    vi.stubGlobal('fetch',fetcher);
+    const load = createLibraryLoader();
+    expect(await load('','/library?limit=20')).toEqual(librarySnapshot);
+    expect(await load('','/library?limit=20')).toEqual(librarySnapshot);
+    expect(fetcher.mock.calls).toHaveLength(3);
+    fetcher.mockClear().mockImplementation(()=>Promise.resolve(reply(null,403)));
+    await expect(createLibraryLoader()('','/library?limit=20')).rejects.toMatchObject({status:403});
+    expect(fetcher.mock.calls).toHaveLength(1);
+  });
+
+  it('validates and projects engine status and on-demand files',()=>{
+    expect(validSnapshot('/engine/status',engineStatus)).toBe(true);
+    expect(validSnapshot('/engine/status',{...engineStatus,disk:{usenet:{cache:-1}}})).toBe(false);
+    expect(JSON.stringify(prepareMonitoring('/engine/status',engineStatus))).not.toContain('fixture-private-endpoint');
+    expect(validSnapshot('/engine/library',{total:1,items:[{...engineLibraryRow,files:[]}]})).toBe(false);
+    const path = '/usenet/library/nightly-release/files';
+    const files = [{path:'Episode.mkv',size:1024,layout:{password:'fixture-layout-secret'}}];
+    expect(validSnapshot(path,{files})).toBe(true);
+    expect(prepareMonitoring(path,{files})).toEqual({files:[{path:'Episode.mkv',size:1024}]});
   });
 });
