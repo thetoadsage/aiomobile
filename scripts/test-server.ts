@@ -1,4 +1,5 @@
 // Local integration-test fixtures only. Not a runtime backend or deployment target.
+import { fixtureLogSearch } from './fixture-log-search.ts';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
@@ -10,8 +11,8 @@ let unavailable=false;
 let logs=[...logRecords],logSeq=30,logReconnect=false;
 const logConnections:number[]=[];
 function filteredLogs(url:URL) {
-  const q=url.searchParams.get('q');let expression:RegExp | undefined;try{if(q && url.searchParams.get('regex')==='true')expression=new RegExp(q,'i');}catch{return [];}
-  return logs.filter(row=>(!url.searchParams.has('since') || row.seq>Number(url.searchParams.get('since'))) && (!url.searchParams.has('until') || row.ts<=Number(url.searchParams.get('until'))) && (!url.searchParams.get('level') || url.searchParams.get('level')!.split(',').includes(row.level)) && (!url.searchParams.get('module') || url.searchParams.get('module')!.split(',').includes(row.module)) && (!q || (expression ? expression.test(row.line) : row.line.toLowerCase().includes(q.toLowerCase()))));
+  const matches = fixtureLogSearch(url.searchParams);
+  return logs.filter(row=>(!url.searchParams.has('since') || row.seq>Number(url.searchParams.get('since'))) && (!url.searchParams.has('until') || row.ts<=Number(url.searchParams.get('until'))) && (!url.searchParams.get('level') || url.searchParams.get('level')!.split(',').includes(row.level)) && (!url.searchParams.get('module') || url.searchParams.get('module')!.split(',').includes(row.module)) && matches(row.line));
 }
 
 const sessions=new Set<string>(liveStreams.streams.map(s=>s.id));
