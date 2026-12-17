@@ -5,7 +5,10 @@
 ### Mobile navigation and monitoring
 
 - Return to a list with its filters, sort order, page and scroll position intact during the current visit. Back and Forward remember where a detail view opened.
-- Inspect live readings and historical buckets by dragging or using the keyboard.
+- Live charts follow the latest sample automatically. Historical charts retain drag and keyboard inspection.
+- Customize Streams and Usenet independently with the same visibility, pinning and ordering controls as Overview.
+- See active streams and client throughput together on Overview with a compact, theme-aware sparkline.
+- Read movie and episode titles across stream cards, details and history. Matching stored Media Info supplies track details. The original filename remains available in Connection details.
 - Jump from Overview activity readings to the relevant screen, see affected sources in collapsed alerts and open warnings with matching log filters.
 - Filter logs quickly by severity and observed module. Show small transfers temporarily in Streams while keeping your saved preference.
 

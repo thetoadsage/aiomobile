@@ -6,7 +6,7 @@ test('mobile screens display contract fields, detail charts and provider/indexer
   await page.goto('/mobile/');await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
   await expect(page.getByRole('status').filter({hasText:'Live'})).toBeVisible();
   await expect(page.getByText('780 GB',{exact:true})).toBeVisible();
-  const bandwidthMetric=page.locator('.summary-reading').filter({hasText:'To clients'}).locator('strong');
+  const bandwidthMetric=page.locator('.summary-reading').filter({hasText:'Throughput'}).locator('strong');
   const initialBandwidth=await bandwidthMetric.innerText();
   await expect.poll(()=>bandwidthMetric.innerText()).not.toBe(initialBandwidth);
   await page.getByRole('link',{name:'Streams',exact:true}).click();
@@ -37,7 +37,7 @@ test('failed SSE falls back to bounded polling and accepts snapshot updates',asy
   await page.clock.install();
   await page.route('**/live/stream',route=>route.abort());let calls=0;
   await page.route('**/streams/live',route=>{calls++;return route.fulfill({json:{success:true,data:{...liveStreams,summary:{...liveStreams.summary,totalBytesPerSec:42*1024**2}}}});});
-  await page.goto('/mobile/');await expect(page.locator('.summary-reading').filter({hasText:'To clients'}).locator('strong')).toHaveText('42');await expect(page.getByText('REST fallback',{exact:true})).toBeVisible();
+  await page.goto('/mobile/');await expect(page.locator('.summary-reading').filter({hasText:'Throughput'}).locator('strong')).toHaveText('42');await expect(page.getByText('REST fallback',{exact:true})).toBeVisible();
   const before=calls;await page.clock.fastForward(15000);await expect.poll(()=>calls).toBeGreaterThan(before);expect(calls-before).toBeLessThanOrEqual(2);
 });
 test('settings reject credentials and drafts do not contact a new address',async({page})=>{

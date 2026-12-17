@@ -48,7 +48,7 @@ for (const standalone of [false,true]) {
 test('live activity links lead to the matching screens and alerts summarize unresolved sources',async({page})=>{
   await page.goto('/mobile/');
   await expect(page.locator('.attention-summary')).toContainText('1 indexer');
-  for(const [name,route] of [['To clients','history'],['From Usenet','usenet'],['Active streams','streams']]){
+  for(const [name,route] of [['Throughput','history'],['Active streams','streams']]){
     await page.locator('.summary-grid').getByRole('link',{name}).click();
     await expect.poll(()=>page.evaluate(()=>location.hash)).toBe('#'+route);
     await tab(page,'Overview');
@@ -102,30 +102,29 @@ test('temporary small transfers affect Streams only and expire on reload',async(
   expect(await page.evaluate(()=>localStorage.getItem('aiomobile.preferences'))).toBeNull();
 });
 
-test('drag to inspect actual throughput and recorded buckets with keyboard support',async({page})=>{
+test('live throughput follows new samples while recorded buckets remain inspectable',async({page})=>{
   await page.goto('/mobile/#usenet');
   const live=page.locator('.chart').first();
-  const recorded=page.locator('.recorded-chart').first();
-  for(const chart of [live,recorded]){
-    const svg=chart.getByRole('img');
-    const slider=chart.getByRole('slider');
-    await expect(slider).toBeVisible({timeout:10000});
-    await svg.scrollIntoViewIfNeeded();
-    const box=(await svg.boundingBox())!;
-    await page.mouse.move(box.x+box.width*.94,box.y+box.height/2);
-    await page.mouse.down();
-    const end=Number(await slider.inputValue());
-    await page.mouse.move(box.x+box.width*.05,box.y+box.height/2,{steps:6});
-    await page.mouse.up();
-    expect(Number(await slider.inputValue())).toBeLessThan(end);
-    await slider.press('ArrowRight');
-    await expect(slider).toHaveValue('1');
-    if(chart===live){
-      await expect(live.locator('.chart-inspection')).toContainText('MB/s');
-      await live.getByRole('button',{name:'Latest'}).click();
-      await expect(live.locator('.chart-inspection')).toContainText('Drag to inspect');
-    }
-  }
+  const graph=live.getByRole('img');
+  await expect(graph).toBeVisible({timeout:10000});
+  await graph.click({position:{x:15,y:30}});
+  await expect(live.getByRole('slider')).toHaveCount(0);
+  await expect(live.locator('.recorded-guide')).toHaveCount(0);
+
+  const chart=page.locator('.recorded-chart').first();
+  const svg=chart.getByRole('img');
+  const slider=chart.getByRole('slider');
+  await expect(slider).toBeVisible({timeout:10000});
+  await svg.scrollIntoViewIfNeeded();
+  const box=(await svg.boundingBox())!;
+  await page.mouse.move(box.x+box.width*.94,box.y+box.height/2);
+  await page.mouse.down();
+  const end=Number(await slider.inputValue());
+  await page.mouse.move(box.x+box.width*.05,box.y+box.height/2,{steps:6});
+  await page.mouse.up();
+  expect(Number(await slider.inputValue())).toBeLessThan(end);
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('1');
 });
 
 test('history-only small transfers can be shown without changing saved preferences',async({page})=>{
@@ -159,4 +158,38 @@ test('Library keeps search and page through tab switches without requesting data
   await expect(page.locator('.pagination')).toContainText('21–');
   await expect(page.locator('.library-entry').first()).toBeVisible();
   expect(requests.filter(url=>url.includes('library?') && url.includes('limit=20')).every(url=>url.includes('offset=20') && url.includes('q=release'))).toBeTruthy();
+});
+
+test('Streams and Usenet layouts persist and reset independently', async ({page}) => {
+  await page.setViewportSize({width:320,height:700});
+  const customize = page.getByRole('button',{name:'Customize'});
+  const reset = page.getByRole('button',{name:'Restore default layout'});
+  const headings = page.locator('main section > .section-heading > h2');
+  await page.goto('/mobile/#streams');
+  await customize.click();
+  await page.getByRole('button',{name:'Pin Stream history'}).click();
+  await expect(headings.first()).toHaveText('Stream history');
+  await page.getByLabel('Show Active streams').uncheck();
+  await page.getByLabel('Show Stream history').uncheck();
+  await expect(page.getByText(/All sections are hidden/)).toBeVisible();
+  await page.getByLabel('Show Stream history').check();
+  await tab(page,'Usenet');
+  await customize.click();
+  await page.getByLabel('Show Live metrics').uncheck();
+  await page.getByRole('button',{name:'Move Live connections up'}).click();
+  await page.getByRole('button',{name:'Move Live connections up'}).click();
+  expect(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.reload();
+  await expect(headings.first()).toHaveText('Live connections');
+  await expect(page.locator('.usenet-metrics')).toHaveCount(0);
+  await customize.click();
+  await reset.click();
+  await expect(page.locator('.usenet-metrics')).toBeVisible();
+  await expect(headings.first()).toHaveText('Live throughput');
+  await tab(page,'Streams');
+  await expect(page.locator('.pinned-section')).toBeVisible();
+  await expect(page.locator('.current-streams')).toHaveCount(0);
+  await customize.click();
+  await reset.click();
+  await expect(headings.first()).toHaveText('Active streams');
 });

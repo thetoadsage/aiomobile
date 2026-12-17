@@ -1,3 +1,4 @@
+import { StreamMediaProvider } from './components/StreamName';
 import { go, useNavigation } from './hooks/useNavigation';
 import { Visit, VisitContext, useVisitState } from './hooks/useVisit';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -86,7 +87,7 @@ export default function App() {
   return <div className={`app ${standalone ? 'standalone-app' : ''} ${page==='logs' ? 'logs-page' : ''} ${settings.compact ? 'compact' : ''} ${settings.reducedMotion ? 'reduced-motion' : ''}`}><a className="skip-link" href="#main" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to content</a><header className="topbar"><div className="topbar-inner">{secondary ? <button className="icon-button" aria-label="Back" onClick={back}><Icon name="back"/></button> : <a className="brand" href="#overview"><BrandMark/><span>AIO<span className="brand-light">Mobile</span></span></a>}<div className={`connection ${live ? 'connected' : ''}`} role="status"><i/>{offline ? 'Offline' : shownConnection}</div><button className="icon-button refresh-button" aria-label="Refresh dashboard" onClick={page==='history' ? ()=>window.dispatchEvent(new Event('aiomobile:refresh')) : refresh}><Icon name="refresh" size={20}/></button></div></header><div className="app-scroll" ref={scrollArea}><main id="main" tabIndex={-1} className="main" onTouchStart={e=>{touchStart.current=page!=='logs' && (standalone ? scrollArea.current?.scrollTop ?? 0 : window.scrollY)<=0 ? e.touches[0].clientY : null;}} onTouchMove={e=>{if(touchStart.current !== null) setPull(Math.min(100,Math.max(0,e.touches[0].clientY-touchStart.current)));}} onTouchEnd={()=>{if(pull>75){if(page==='history')window.dispatchEvent(new Event('aiomobile:refresh'));else refresh();}setPull(0);touchStart.current=null;}} onTouchCancel={()=>{setPull(0);touchStart.current=null;}}>
     {pull>20 && <div className="pull-indicator">{pull>75 ? 'Release to refresh' : 'Pull to refresh'}</div>}{offline && <div className="notice" role="status">You’re offline. Previously received data may be outdated.</div>}{update && <div className="notice">A new version of AIOMobile is available.<button onClick={()=>{diagnose('Service worker update requested','App');window.dispatchEvent(new Event('aiomobile:update'));update.waiting?.postMessage({type:'SKIP_WAITING'});}}>Update</button></div>}
     <VisitContext.Provider value={visit}><ConnectionContext.Provider value={report}><div className={`page page-${page.split('/')[0]}`}>
-      <LivePages key={settings.baseUrl} alertProvider={page.startsWith('provider/') && origin==='overview'} page={page} settings={settings} id={id} loginUrl={loginUrl} save={setSettings}/>
+      <StreamMediaProvider base={settings.baseUrl}><LivePages key={settings.baseUrl} alertProvider={page.startsWith('provider/') && origin==='overview'} page={page} settings={settings} id={id} loginUrl={loginUrl} save={setSettings}/></StreamMediaProvider>
       {page==='logs' && <Logs settings={settings} loginUrl={loginUrl} reportConnection={reportLogs}/>}
       {page==='library' && <Library key={settings.baseUrl} settings={settings} loginUrl={loginUrl}/>}
       {page==='media-info' && <MediaInfo settings={settings} loginUrl={loginUrl}/>}
@@ -121,9 +122,9 @@ function LivePages({alertProvider,page,settings,id,loginUrl,save}:{alertProvider
   const system=useData<SystemMetrics>(settings.baseUrl,'/system',settings.pollingSeconds,visible('system'),true,1);
   const warnings=useData<LogSnapshot>(settings.baseUrl,'/logs?order=desc&limit=5&level=error,warn,fatal',settings.historySeconds,visible('warnings'),false,1);
   if(page==='overview')return <Overview positions={positions} system={system} warnings={warnings} streams={streams} usenet={usenet} bandwidth={bandwidth} loginUrl={loginUrl} open={openStream} navigate={showStreams} stats={stats} settings={settings} save={save}/>;
-  if(page==='streams')return <StreamPage positions={positions} resource={streams} loginUrl={loginUrl} open={openStream} settings={settings}/>;
+  if(page==='streams')return <StreamPage save={save} positions={positions} resource={streams} loginUrl={loginUrl} open={openStream} settings={settings}/>;
   if(page.startsWith('stream/'))return <StreamDetailPage positions={positions} key={id} id={id} resource={streams} base={settings.baseUrl} loginUrl={loginUrl}/>;
-  if(page==='usenet')return <UsenetPage settings={settings} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl} open={openProvider}/>;
+  if(page==='usenet')return <UsenetPage save={save} settings={settings} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl} open={openProvider}/>;
   if(page.startsWith('provider/'))return <ProviderPage key={id} id={id} resource={usenet} stats={stats} window={selectedWindow} changeWindow={alertProvider ? setAlertWindow : setUsenetWindow} loginUrl={loginUrl}/>;
   return null;
 }

@@ -13,8 +13,7 @@ export function Chart({ points, label, rate = false, color = 'blue', unit = 'byt
   const x = (point:ChartPoint) => 12+(point.at-minTime)/span*516;
   const y = (point:ChartPoint) => 112-Math.max(0,point.value)/max*96;
   const coords = data.map(p => `${x(p)},${y(p)}`);
-  // Pin the reading by timestamp while the live sample window rolls forward.
-  const index = data.findIndex(point=>point.at===selection);
+  const index = historical ? data.findIndex(point=>point.at===selection) : -1;
   const selected = data[index];
   const current = selected ?? data.at(-1);
   const inspect = (position:number) => {
@@ -35,7 +34,7 @@ export function Chart({ points, label, rate = false, color = 'blue', unit = 'byt
   return <div className={`chart ${color}`}>
     <div className="chart-scale"><span>{data.length ? format(peak ? max : 0) : '—'}</span><span>{label}</span></div>
     {data.length > 1 && peak===0 ? <div className="chart-wait">{unit === 'count' ? 'No recorded events in this window' : rate ? 'No throughput in these samples' : 'No usage in this window'}</div> : data.length > 1 ?
-      <svg {...chartPointer(inspect)} viewBox="0 0 540 128" role="img" aria-label={`${label}, ${data.length} ${historical ? 'recorded buckets' : 'samples'}. Latest ${format(data.at(-1)?.value)}`}>
+      <svg {...(historical ? chartPointer(inspect) : {})} viewBox="0 0 540 128" role="img" aria-label={`${label}, ${data.length} ${historical ? 'recorded buckets' : 'samples'}. Latest ${format(data.at(-1)?.value)}`}>
         <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity=".22"/><stop offset="100%" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
         {[16,48,80,112].map(y => <line key={y} x1="12" x2="528" y1={y} y2={y} stroke="currentColor" strokeOpacity=".1" strokeDasharray="3 5"/>)}
         {groups.map((group,index) => <g key={index}>
@@ -49,11 +48,11 @@ export function Chart({ points, label, rate = false, color = 'blue', unit = 'byt
       </svg> : <div className="chart-wait">{data.length ? historical ? `One recorded bucket · ${format(data[0].value)}` : 'Collecting live samples…' : historical ? 'No recorded buckets in this window' : 'No usage samples in this window'}</div>}
     {!historical && groups.length > 1 && <small>Monitoring interrupted · gaps show missing readings</small>}
     <div className="chart-axis"><span>{data.length ? time(minTime) : '—'}</span><span>{data.length > 1 ? time(data.at(-1)!.at) : '—'}</span></div>
-    {data.length>1 && peak>0 && <div className="chart-inspection">
+    {historical && data.length>1 && peak>0 && <div className="chart-inspection">
       <div className="sample-control"><span>Drag to inspect</span><input type="range" min="0" max={data.length-1} value={selected ? index : data.length-1}
         aria-label={'Inspect '+label} aria-valuetext={reading} onChange={event=>select(data[Number(event.target.value)].at)}/></div>
       {selected && <div className="sample-value"><span>{reading}</span>
-        <button className="text-button" onClick={()=>select(undefined)}>{historical ? 'Reset' : 'Latest'}</button>
+        <button className="text-button" onClick={()=>select(undefined)}>Reset</button>
       </div>}
     </div>}
   </div>;

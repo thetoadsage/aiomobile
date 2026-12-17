@@ -1,3 +1,5 @@
+import { PageLayout } from '../components/PageLayout';
+import { streamSections } from '../lib/overview';
 import { useVisitState } from '../hooks/useVisit';
 import { memo, useMemo } from 'react';
 import type { LiveStreams } from '../api/types';
@@ -14,7 +16,7 @@ const History = memo(StreamHistory, (before,after) =>
   before.activeIds.length === after.activeIds.length &&
   before.activeIds.every((id,index) => id === after.activeIds[index]));
 
-export function Streams({ positions, resource, loginUrl, open, settings }: { positions: FilePositions; resource: Resource<LiveStreams>; loginUrl: string; open: (id:string) => void; settings: Settings }) {
+export function Streams({ save, positions, resource, loginUrl, open, settings }: { save:(next:Settings)=>void; positions: FilePositions; resource: Resource<LiveStreams>; loginUrl: string; open: (id:string) => void; settings: Settings }) {
   const allStreams = resource.data?.streams;
   const [reveal,setReveal]=useVisitState('streams.reveal',false,String(settings.showAllTransfers));
   const showAll = settings.showAllTransfers || reveal;
@@ -22,9 +24,11 @@ export function Streams({ positions, resource, loginUrl, open, settings }: { pos
   const larger = allStreams && visibleTransfers(allStreams);
   const hidden = (allStreams?.length ?? 0) - (larger?.length ?? 0);
   const streams = showAll ? allStreams : larger;
-  return <>
-    <section aria-labelledby="active-streams-heading" className="current-streams">
-      <div className="intro"><h1 id="active-streams-heading">Active streams</h1></div>
+  return <PageLayout title="Streams" settings={settings} save={save} field="streamsLayout"
+    sections={streamSections} layout={settings.streamsLayout} content={{
+    active:
+    <section aria-labelledby="active-streams-heading" className="section current-streams">
+      <div className="section-heading"><h2 id="active-streams-heading">Active streams</h2></div>
       <Status resource={resource} loginUrl={loginUrl}/>
       {!settings.showAllTransfers && (hidden>0 || reveal) && <div className="transfer-toggle">
         <span>{reveal ? 'Showing all transfers this visit' : hidden+' small transfer'+(hidden===1 ? '' : 's')+' hidden'}</span>
@@ -32,7 +36,7 @@ export function Streams({ positions, resource, loginUrl, open, settings }: { pos
       </div>}
       <StreamList positions={positions} streams={streams ?? []} open={open}/>
       {streams && !streams.length && !hidden && <Empty title="No active streams"/>}
-    </section>
-    <History setReveal={setReveal} settings={historySettings} loginUrl={loginUrl} activeIds={allStreams?.map(stream => stream.id) ?? []}/>
-  </>;
+    </section>,
+    history: <History setReveal={setReveal} settings={historySettings} loginUrl={loginUrl} activeIds={allStreams?.map(stream => stream.id) ?? []}/>
+  }}/>;
 }

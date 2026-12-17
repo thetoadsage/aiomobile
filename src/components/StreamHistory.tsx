@@ -1,3 +1,4 @@
+import { StreamName } from '../components/StreamName';
 import { useVisitState } from '../hooks/useVisit';
 import { useEffect } from 'react';
 import type { StreamHistoryRow } from '../api/types';
@@ -89,5 +90,5 @@ function FilteredHistoryResults({ filters, sort, settings, loginUrl, activeIds, 
 }
 
 function HistoryCards({ rows }: { rows?: StreamHistoryRow[] }) {
-  return <div className="stack">{rows?.map(s=>{const span=historyDuration(s);return <div className="card history-card" key={s.id}><h3>{s.filename || 'Unnamed stream'}</h3><p>{s.username || 'Unidentified streams'} · {date(s.startedAt)}</p><div className="stream-badges"><Badge>{s.transport === 'usenet' ? 'Usenet' : 'Proxy'}</Badge><Badge>{s.endReason || 'Ended'}</Badge><span className="stream-speed">{bytes(s.bytesServed)}</span></div><details className="secondary-facts"><summary>Session details</summary><Facts items={[["Session span",span === undefined ? 'Unavailable' : duration(span)],["Requests",count(s.requests)],["Last activity",date(s.lastSeenAt)],["Ended",s.endedAt === undefined ? 'Not recorded' : date(s.endedAt)]]}/><p className="caption">Session span runs from start to recorded end, or last activity when no end is recorded. It can include pauses and idle time.</p></details></div>;})}</div>;
+  return <div className="stack">{rows?.map(s=>{const span=historyDuration(s);return <div className="card history-card" key={s.id}><StreamName stream={s}/><p>{s.username || 'Unidentified streams'} · {date(s.startedAt)}</p><div className="stream-badges"><Badge>{s.transport === 'usenet' ? 'Usenet' : 'Proxy'}</Badge><Badge>{s.endReason || 'Ended'}</Badge><span className="stream-speed">{bytes(s.bytesServed)}</span></div><details className="secondary-facts"><summary>Session details</summary><Facts items={[["Session span",span === undefined ? 'Unavailable' : duration(span)],["Requests",count(s.requests)],["Last activity",date(s.lastSeenAt)],["Ended",s.endedAt === undefined ? 'Not recorded' : date(s.endedAt)]]}/><p className="caption">Session span runs from start to recorded end, or last activity when no end is recorded. It can include pauses and idle time.</p></details></div>;})}</div>;
 }

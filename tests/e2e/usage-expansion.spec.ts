@@ -25,7 +25,7 @@ test('Usenet history changes windows, keeps provider context and exposes removed
 
 test('Streams opens directly with current sessions and no capacity prose', async ({ page }) => {
   await page.goto('/mobile/#streams');
-  await expect(page.locator('h1')).toHaveText('Active streams');
+  await expect(page.locator('h1')).toHaveText('Streams');
   await expect(page.locator('.current-streams .stream-card')).toHaveCount(2);
   await expect(page.locator('.stream-capacity')).toHaveCount(0);
   await expect(page.getByText('Follow every session.')).toHaveCount(0);

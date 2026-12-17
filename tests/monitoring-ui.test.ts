@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attentionSummary, collectAttention } from '../src/lib/attention';
-import { defaultOverview, moveOverview, normalizeOverview, orderedOverview } from '../src/lib/overview';
+import { defaultOverview, moveSection, normalizeOverview, orderedSections } from '../src/lib/overview';
 import { filePosition, retainFilePositions, selectStreams } from '../src/lib/streams';
 import { liveStreams, liveUsenet, stats } from './fixtures';
 
@@ -100,18 +100,18 @@ describe('overview section preferences', () => {
   });
   it('moves past hidden sections without losing their position or crossing pinned groups', () => {
     const layout=defaultOverview();layout[1].visible=false;layout[4].visible=false;layout[4].pinned=true;
-    const moved=moveOverview(layout,'bandwidth',-1);
+    const moved=moveSection(layout,'bandwidth',-1);
     expect(moved.filter(section=>section.visible).map(section=>section.id)).toEqual(['bandwidth','streams','system','version']);
-    expect(moved.findIndex(section=>section.id==='providers')).toBe(orderedOverview(layout).findIndex(section=>section.id==='providers'));
-    expect(moveOverview(layout,'warnings',1)).toEqual(orderedOverview(layout));
-    expect(moveOverview(layout,'streams',-1)).toEqual(orderedOverview(layout));
+    expect(moved.findIndex(section=>section.id==='providers')).toBe(orderedSections(layout).findIndex(section=>section.id==='providers'));
+    expect(moveSection(layout,'warnings',1)).toEqual(orderedSections(layout));
+    expect(moveSection(layout,'streams',-1)).toEqual(orderedSections(layout));
     expect(layout[0].id).toBe('streams');
   });
   it('pins first, reorders within groups, and does not mutate saved preferences', () => {
     const layout=defaultOverview();layout[2].pinned=true;
-    expect(orderedOverview(layout).map(x=>x.id)).toEqual(['bandwidth','streams','providers','system','warnings','version']);
-    expect(moveOverview(layout,'providers',-1).map(x=>x.id)).toEqual(['bandwidth','providers','streams','system','warnings','version']);
-    expect(moveOverview(layout,'streams',-1).map(x=>x.id)).toEqual(['bandwidth','streams','providers','system','warnings','version']);
+    expect(orderedSections(layout).map(x=>x.id)).toEqual(['bandwidth','streams','providers','system','warnings','version']);
+    expect(moveSection(layout,'providers',-1).map(x=>x.id)).toEqual(['bandwidth','providers','streams','system','warnings','version']);
+    expect(moveSection(layout,'streams',-1).map(x=>x.id)).toEqual(['bandwidth','streams','providers','system','warnings','version']);
     expect(layout.map(x=>x.id)).toEqual(['streams','providers','bandwidth','system','warnings','version']);
   });
 });

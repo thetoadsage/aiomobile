@@ -10,6 +10,10 @@
 | Logs | Follow server logs, search/filter, pause the view, copy or export entries. |
 | More | History & Bandwidth, Indexers, Addon health, Background tasks, Usenet Library, Media Info and Settings. |
 
+## Customize your screens
+
+On Overview, Streams, or Usenet, tap **Customize** to show or hide sections. Pin a section to keep it above unpinned sections. Use the arrows to move it within its group. Changes save automatically on this device. **Restore default layout** resets only the current screen.
+
 ## Returning to a screen
 
 Open a stream or provider, then tap **Back** to return to the list. AIOMobile remembers the list position, searches, filters, sort options and paging during your visit. Safari Back and Forward work across detail screens. Switching tabs starts fresh data requests when you return. If a session ends or a list shrinks, your original row may be gone.
@@ -24,7 +28,7 @@ Media Info also shows the share of eligible stream results filled with metadata,
 
 ## Overview and alerts
 
-Tap **Active streams**, **To clients** or **From Usenet** to open Streams, History & bandwidth or Usenet. The collapsed **Needs attention** summary counts affected providers and indexers. Expand it to see active connection issues first, followed by recent historical problems. Tap a recent warning to open Logs filtered by its level and module, when available.
+Tap **Active streams** to open Streams. **Throughput** shows the combined rate delivered to clients and opens History & bandwidth. The sparkline shows up to 30 recent throughput samples and restarts after interruptions. The Usenet screen shows the download rate from providers. The collapsed **Needs attention** summary counts affected providers and indexers. Expand it to see active connection issues first, followed by recent historical problems. Tap a recent warning to open Logs filtered by its level and module, when available.
 
 Overview's **AIOStreams version** section shows the running version, channel, build time and commit when available. Expand **Build & updates** to check GitHub explicitly. Each check fetches one page of up to 100 releases for comparison with the running channel, without cookies, referrer or instance details. An incomplete list reports a lower-bound update count or an inconclusive result. **All releases** opens the upstream archive; this does not update the server or replace AIOMobile's own Update prompt.
 
@@ -33,6 +37,8 @@ Dismiss **Needs attention** alerts with the X, or expand the list to dismiss ind
 **Background tasks** shows the latest results, errors and scheduled runs under More. Opening this screen does not run tasks.
 
 ## Streams
+
+Overview, Streams, stream details and history use release filenames to identify movies and episodes. Visible entries also check stored Media Info on your instance using the Usenet release hash when available, otherwise the filename. Only a unique filename and byte-size match supplies probe details. No new probe runs. Episode numbers follow the release, so alternate numbering and mislabeled files can differ from a TV guide. Open **Connection details** on a running stream to see the original filename. History search still uses the original filename.
 
 When small transfers are hidden, tap **Show this visit** above active sessions or **Include small transfers this visit** under history. Both actions include small transfers in the Streams tab until you choose **Hide small transfers**, reload or change instances. Overview continues to use the saved preference.
 
@@ -60,7 +66,7 @@ Search filters both charts and the detailed cards. Charts include all matching a
 
 ## Reading charts
 
-Tap or drag across a live chart to inspect the nearest received reading and its time. **Latest** resumes following the newest reading. Gaps mark interrupted monitoring. On recorded charts, drag to inspect a bucket. You can also focus the slider and use the arrow keys. A missing bucket means the server returned no reading for that interval.
+Live charts always follow the latest reading. Gaps mark interrupted monitoring. On recorded charts, drag to inspect a bucket. You can also focus the slider and use the arrow keys. A missing bucket means the server returned no reading for that interval.
 
 ## Log filters
 
