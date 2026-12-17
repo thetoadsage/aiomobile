@@ -28,7 +28,7 @@ Connects to your existing [AIOStreams](https://github.com/Viren070/AIOStreams) i
 
 </details>
 
-<sub>Captured October 30, 2026, with synthetic demo data.</sub>
+<sub>Captured December 16, 2026, with synthetic demo data.</sub>
 
 ## What you can do
 
@@ -64,11 +64,11 @@ Open `http://localhost:5173/mobile/`. Set `AIO_DEV_TARGET=https://aio.example.co
 npm run lint
 npm test
 npm run build
-npx playwright install chromium webkit
+npx playwright install chrome webkit
 npm run test:e2e
 ```
 
-The build writes `dist/`. Browser tests use synthetic fixtures. See [validation](docs/validation.md) and [release packaging](deploy/INSTALL.md#building-release-archives) for details.
+The build writes `dist/`. Browser tests use synthetic fixtures. Chromium tests use stable Google Chrome with its sandbox enabled. Keep Chrome up to date. See [validation](docs/validation.md) and [release packaging](deploy/INSTALL.md#building-release-archives) for details.
 
 ---
 

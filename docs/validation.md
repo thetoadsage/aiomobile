@@ -1,5 +1,19 @@
 # Validation
 
+## Browser setup
+
+Install the prerequisites with `npx playwright install chrome webkit` and run `npm run test:e2e`. Playwright 1.64.1 uses stable Google Chrome (`channel: 'chrome'`) with `chromiumSandbox: true` for the Chromium project. Keep Chrome updated. If the host blocks browser startup, report the restriction and use a permitted test environment. Keep the browser sandbox enabled.
+
+## Monitoring reliability and performance — 2026-12-16
+
+- Lint, TypeScript, 91 unit tests and the production build passed. Build `a3b028544a5cb2ff` matched the deployed files over HTTPS.
+- The full browser run on synthetic fixtures passed 121 Chrome tests and 120 WebKit tests. WebKit intentionally skips the duplicate Chromium screenshot capture. Stable Chrome 159.0.8154.108 completed the suite with sandboxing enabled, resolving the earlier local launch issue.
+- All 32 focused Logs and README gallery checks passed across Chrome and WebKit after the fixture search update. The five README images use WebKit with synthetic data at 390 CSS pixels wide. Regenerate them with `npm run test:e2e -- readme-screenshots.spec.ts --project=webkit` after building.
+- Repeated checks for background refresh, chart gaps, delayed SSE failures and tab bar positioning passed 24 times across both browsers. The viewport test checks the layout height after a real resize because reapplying the initial iPhone preset could leave WebKit reporting different layout and window heights.
+- In three Chrome comparisons against `46af444`, hiding System, Recent warnings and Bandwidth reduced initial dashboard requests from nine to five. After 61 synthetic Media Info loads of 20 probe rows each, median JavaScript heap growth fell from 885 KB to 410 KB, measured after garbage collection. These figures describe the desktop fixture workload.
+- Three synthetic 19.78 MB log exports matched the expected masked output byte for byte. Review logs before sharing because arbitrary text can still contain sensitive information.
+- An iPhone smoke test confirmed the deployed app worked. Usenet initially showed zero activity during playback, then populated without intervention. The cause of the delay remains unconfirmed.
+
 ## Addon error and response-time charts — 2026-10-30
 
 - Build `e79013df6e4c2415` adds matching horizontal error-rate and average-response-time sections to More → Addon health, with shared chart styling, inline/outside values, responsive labels, accessible meters and independent View data tables. Both use the existing preset aggregates; no endpoint, dependency or server change is required.
