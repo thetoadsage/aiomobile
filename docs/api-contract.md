@@ -1,134 +1,99 @@
-# Verified AIOStreams contract
+# AIOStreams API reference
 
-Inspected upstream main at `70ffb17a7bb99dd73dbab257af040b04f56eaa42` on 2026-10-03 before implementation. No real instance was queried.
+AIOMobile uses the existing admin session. Serve it at `/mobile/` on the AIOStreams origin so the browser can send the session cookie. Sign-in goes through `/login`. A different origin can prevent cookies from working even when the server allows cross-origin requests.
 
-Reference: https://github.com/Viren070/AIOStreams/tree/70ffb17a7bb99dd73dbab257af040b04f56eaa42
-
-| Source | What was verified |
-| --- | --- |
-| `packages/server/src/routes/api/dashboard/index.ts` | `requireAdmin` protects every dashboard route |
-| `packages/server/src/middlewares/auth.ts` | `aiostreams.session`, HttpOnly, SameSite Strict, path `/`, secure on HTTPS |
-| `packages/server/src/routes/api/auth/index.ts` | Existing `/api/v1/auth/login` and session authentication; app delegates login to `/login` |
-| `packages/server/src/routes/api/dashboard/streams.ts` | Live REST/SSE, bandwidth, history, stop session |
-| `packages/server/src/routes/api/dashboard/usenet.ts` | Usenet live REST/SSE and stats windows |
-| `packages/frontend/src/app/dashboard/streams/queries.ts` | Vendored stream and bandwidth declarations in `src/api/types.ts` |
-| `packages/frontend/src/app/dashboard/usenet/queries.ts` | Vendored live pool/provider/indexer declarations in `src/api/types.ts` |
-| `packages/frontend/src/lib/api.ts` | REST envelope `{ success, data, error }`; credentialed requests |
-| `packages/core/src/usenet/integration/dashboard/stats.ts` | Rate values are fractions, indexer success includes degraded imports |
+Compatibility depends on the routes and fields below. The [client](../src/api/client.ts) checks incoming snapshots before rendering. See the [core types](../src/api/types.ts), [monitoring checks](../src/api/monitoring.ts) and [usage checks](../src/api/usage.ts) for exact shapes.
 
 ## Endpoints used
 
-All paths below have prefix `/api/v1/dashboard`. REST data is unwrapped from the envelope. Default SSE messages contain the raw snapshot, not an envelope. Server live frames include `tickMs`, currently 1500 ms; heartbeat comments occur every 15 seconds.
+Paths in the tables are relative to `/api/v1/dashboard`. Requests use GET unless shown otherwise. REST responses use the `{ success, data, error }` envelope. Live server-sent events (SSE) normally carry raw snapshots. Logs and library notifications have their own event formats.
 
-- GET `/streams/live`, SSE `/streams/live/stream`: `LiveStreams`.
-- GET `/usenet/live`, SSE `/usenet/live/stream`: `LiveStats`, with metrics in `live` and providers in `pool.providers`.
-- GET `/streams/bandwidth?window=24h|7d|30d`: `BandwidthOverview`.
-- Bandwidth activity uses the existing 7d response, whose daily buckets start at UTC midnight. Missing buckets, observed zeroes, and partial days remain explicit.
-- GET `/streams/history?limit=20&offset=0&username=...&transport=...&q=...`: `{ entries: StreamHistoryRow[], total: number }`. Search parameter is **q**, not search. This endpoint returns finished sessions in descending end-time order. Streams renders this history below current sessions; oldest-first paging uses a limit=1 count request and a reversed slice from the end, without unsupported server sort parameters. Filename and exact username filters remain separate.
-- GET `/usenet/stats?window=24h|7d|30d|all`: `UsenetStatsOverview` including providers, indexers, and aggregate throughput.
-- DELETE `/streams/sessions/:id`: `{ stopped: true }`, 404 if absent. Only invoked after a confirmation.
+### Streams and usage
 
-## Version and Media Info additions — 2026-10-13
+| Route | Purpose |
+| --- | --- |
+| `/streams/live` and `/streams/live/stream` | Session list and summary. Overview uses `summary.totalBytesPerSec` for client throughput. |
+| `/streams/history` | Session records and total. Accepts `q`, `username`, `transport`, `limit` and `offset`. |
+| `/streams/bandwidth` | Totals and global or per-user series. Windows are `24h`, `7d` and `30d`. |
+| `DELETE /streams/sessions/:id` | Stop one session after confirmation. A missing session returns 404. |
+| `/analytics/addons` | Preset requests, errors, latency and separate custom endpoint totals. Ranges are `24h`, `7d` and `all`. |
 
-Product behavior follows the official [v2.35 documentation](https://docs.aiostreams.viren070.me/changelog/v2.35/) and [v2.36 documentation](https://docs.aiostreams.viren070.me/changelog/v2.36/). Implementation fields were verified against release `v2.36.0`, commit `ce6244454ee131bf0945b2bd6abc670a449b224d`; no authenticated instance was queried.
+**Session counts.** Overview counts visible sessions, including paused players. The default filter hides transfers below 65,536 bytes. It leaves bandwidth totals and throughput unchanged.
 
-- GET `/api/v1/status` is outside the dashboard prefix and returns the normal REST envelope. Only `version`, optional `tag`, `channel` (`stable|nightly|dev`), `commit` and `buildTime` are retained; the broader settings/preset/user payload is discarded. Older version-only payloads remain readable; unknown tags and development builds are not compared. A 404 suspends polling until manual retry. Status refreshes every five minutes while Overview is visible through the existing foreground-only lifecycle.
-- Update comparisons are explicitly initiated by the operator. GET `https://api.github.com/repos/Viren070/AIOStreams/releases?per_page=100&page=1` uses no cookies/referrer and a 12-second timeout; no instance URL, status data or secrets are sent. Stable numeric semver tags exclude prereleases; server timestamp nightly tags are compared separately. Draft/native-app tags are excluded. A next-page Link header or a full 100-entry page means counts are lower bounds and absence of newer entries is inconclusive; the full-page fallback also covers hidden/stripped Link headers. Failures never imply up to date. Results live in memory and reset on navigation/build/base changes. Release/commit links are constructed from fixed official origins.
-- Media Info summary optionally includes `lookups: { eligible, filled, bySource }`. These count eligible stream results and results filled from stored/remote metadata, not unique files, plays or every returned stream. Percentage is `filled / eligible * 100` only for a positive denominator. Absent counters mean unavailable; zero eligible means no recorded eligible results. `activity.ts` keeps the last 24 hourly buckets in process memory, resets on restart and does not aggregate replicas.
-- `stored.byOrigin` includes file totals and additions in the last day. Coverage source counts remain separate from stored-file totals: `remote` is collapsed for lookups, whereas storage origins may distinguish remote instances. Unknown origins retain their masked label.
-- Raw stored tracks expose `profile`, `bitrate`, `channelLayout`, `sampleRate`, `commentary`, `original`, `dub`, `visualImpaired`, `bitDepth`, `fps`, `avgFps`, `hdr`, `dvProfile`, `hdr10Plus` and `colorTransfer` in addition to the existing fields. The app validates and retains only rendered fields. Formatter `track.tags` is a separate parsed representation and is not invented on raw dashboard tracks. Profiles may carry audio-format details. Explicit reported HDR takes precedence over fallback indicators.
+**History.** The server has no minimum-size filter. The [history scanner](../src/api/streamHistory.ts) reads up to five batches of 100 rows to fill a page of 20. Oldest-first traversal starts with a count lookup. Cursors include skipped records. New sessions or retention changes can shift offsets.
 
-Verified source paths under the release pin: `packages/server/src/routes/api/status.ts`, `packages/core/src/media-info/{summary,activity,record}.ts`, `packages/server/src/routes/api/dashboard/media-info.ts`, and `packages/frontend/src/lib/changelog.ts`. Existing admin-cookie and static-only cache rules remain in force. No probe, provider, import, recheck, sharing, configuration or deployment actions are added.
+**File position.** During an active read, the app clamps `(start + currentBytes) / size` to the file range. It holds the highest valid observation across backward seeks and idle periods. Removing a session, changing its start time, reloading or switching instances clears that state. Repeated reads can make `bytesServed` exceed the file size.
 
-## Semantics and assumptions
+**Accounting.** The `30d` window follows the server’s rolling or monthly accounting period. Compare limits with `periodTotal`. The seven-day activity strip uses UTC days. A combined user series and a series with no username have different meanings. Missing intervals stay distinct from recorded zeroes.
 
-- Current main is the supported contract. Older releases or forks may lack these endpoints or fields. Runtime checks detect major incompatible snapshots; declarations are not a full schema validator.
-- Timestamps are epoch milliseconds. Sizes/speeds use bytes/bytes per second, displayed in base-1024 units.
-- `(start + currentBytes) / size` is the newest open range read’s file position (clamped), not playback time or unique bytes transferred. Upstream `start` is the byte offset; `currentBytes` resets per request. With no active reads, upstream reports zeroed position fields, which are not a new observation. Since 2026-10-29, rendered Furthest file position retains the maximum valid observed percentage per session during the current visit, shared across Overview/cards/details and held between reads, backward seeks and temporarily unknown sizes. It resets on reload, instance change, session removal or reused session ID with a changed start time. A never-observed position remains unavailable. Only current-session IDs/start times/percentages are retained in memory; nothing is persisted. Buffering, seeks and end-of-file probes can raise this value ahead of playback, even to 100%; it does not measure unique completion. `bytesServed` remains independent and may exceed size after rereads. Raw source semantics verified against `packages/core/src/stream-sessions/{types,registry,service}.ts`.
-- The overview's usage card shows `periodTotal`. The chart uses `series`. The `30d` window follows `periodMode`: rolling 30 days or the configured monthly reset period (not necessarily the calendar month). `periodTotal` and global limits describe the accounting period even when history displays 24h/7d.
-- Overview provider health and provider links opened from its alerts start in the 24h stats window. Changing an alert's period leaves the Usenet selection intact. Usenet and provider details share the selected period (24h, 7d, 30d or all) when navigating between those screens. A provider's live chart is sampled from `pool.providers[].throughput` while the app is open. There is no invented historical per-provider graph endpoint. Acquired connections are labeled “in use”, since acquired includes work not currently moving bytes.
-- Indexer rates include degraded imports as successful, matching upstream. No grabs is displayed explicitly rather than treated as an outage.
-- Historical lists/stats refresh at 60 seconds by default (configurable to 30). Live fallback polls at 15 seconds by default (15/30/60 choices); SSE reconnect attempts are bounded to once per minute. Dashboard snapshot reads are cancelled while hidden or offline. Resuming starts a fresh read. Only Streams and Usenet live charts keep 30/60/120 samples in memory. A new chart segment starts after suspension, lost live delivery or a failed read. Quiet open feeds stay connected.
-- The header follows enabled resources for the current page. More and Settings summarize both persistent live feeds. REST-only views report Periodic. Optional Engine status returning 404 is ignored. A 401 or 403 takes precedence over partial or stale results. Logs use their own incremental feed.
-- Hiding System, Recent warnings or Bandwidth on Overview disables its requests. The two live feeds and 24-hour Usenet statistics continue to support activity and health alerts.
-- Same-origin serving at `/mobile/` reuses the existing admin cookie. It does not bypass dashboard authorization. Cross-origin cookies may be blocked by SameSite Strict even with CORS; use a same-origin reverse proxy instead. No token/password login UI or new backend is introduced.
-- The shell is available offline; authenticated data is not persisted. Reloading offline shows no old dashboard data. Live authentication, deployment, and physical iPhone installation remain unverified until tested against the user's instance.
+### Usenet and library
 
-## Live logs (local extension, 2026-10-03)
+| Route | Purpose |
+| --- | --- |
+| `/usenet/live` and `/usenet/live/stream` | Current rates, pool connections, download capacity and segment cache |
+| `/usenet/stats` | Provider and indexer statistics and recorded activity for `24h`, `7d`, `30d` or `all` |
+| `/engine/status` | Optional engine state, version, route, tunnel, library and disk summaries. A 404 hides the card. |
+| `/engine/library` | Usenet releases with `kind=usenet`, `states`, search and pagination |
+| `/engine/library/stream` | Change notifications trigger batched refreshes while the library is open. |
+| `/usenet/library/:hash/files` | File list for an expanded engine release |
+| `/usenet/library` | Fallback when the engine list returns 404. Uses `statuses` and embeds files in entries. |
 
-Inspected the same upstream snapshot before coding. Sources: `packages/server/src/routes/api/dashboard/index.ts` (logs routes/parseQuery), `packages/core/src/logging/ring-buffer.ts` (vendored LogRecord/LogQuery and query/clear semantics), `packages/core/src/logging/logger.ts`, `packages/core/src/logging/redact.ts`, and `packages/frontend/src/app/dashboard/logs/use-log-stream.ts`. Declarations are in `src/api/logTypes.ts`; response buffer statistics mirror the route and ring stats.
+Engine pages use `items` and millisecond timestamps. The fallback uses `entries` and ISO dates for `addedAt` and `lastUsedAt`. Availability counts cover the entire library, independent of the current search.
 
-- GET `/logs`: envelope data `{ logs: LogRecord[], nextSeq, bufferStats: { entries, bytes, maxBytes, maxEntries, lastSeq } }`. Each record has `seq`, `ts`, `level`, optional `module`, and raw NDJSON `line`. Initial request is `limit=200&order=asc`. The server selects the newest matching entries before ordering them.
-- Filters: `q` is case-insensitive substring matching across the raw line (including metadata); `regex=true` uses a case-insensitive regular expression. `level` and `module` are comma-separated selections. **since is an exclusive sequence cursor; until is an inclusive epoch-millisecond timestamp.** Limits are clamped to 1–5000, default 1000. An invalid regex matches nothing upstream; the app flags it before opening a feed.
-- SSE `/logs/stream`: each event is `id: <seq>` and `data: <raw line>`, not a LogRecord wrapper or REST envelope. The first connection uses `since=nextSeq` from the initial snapshot. The browser's `Last-Event-ID` header takes precedence on native reconnect. Backfill selects the newest matching retained lines and replays oldest first, followed by individually filtered live records. Comment heartbeat `:hb` runs every 15s and is invisible to EventSource handlers.
-- `nextSeq` is the global latest sequence, including nonmatching records. It is safe to advance the REST cursor across nonmatches. Replayed sequences are deduplicated; no client-generated IDs or timestamps are sent to the API. Healthy quiet OPEN sockets do not trigger REST fallback. Only unsuccessful connection/reconnection after 30s enters fallback: polling at max(30s, configured fallback interval), while native EventSource keeps reconnecting. CLOSED sources are recreated at most once per 60s. A bounded REST probe discovers session expiry; 401/403 (and existing `/login` redirects) suspend traffic.
-- GET `/logs/export?format=log|json`: **both currently write raw NDJSON**, including the `.log` file. `json` is served as `application/x-ndjson`, not a JSON array. The upstream export iterates every retained match and ignores query limit/order. The app preserves active search/regex/level/module filters and fetches this endpoint with the existing cookie. It does not reconstruct an export from its capped visible rows. The client decodes UTF-8 incrementally and masks complete lines before building the download. The input limit is 20 MiB. Cookie and authorization header masking consumes the rest of the header line, including additional values. Review downloads before sharing because arbitrary prose can still contain sensitive information.
-- POST `/logs/clear`: JSON `{ "confirm": true }`, envelope data `{ cleared: true }`; otherwise 400 confirmation error. It clears **the complete server retained buffer**, regardless of viewer filters, without resetting sequences or stopping subscribers. Upstream then emits a warning audit record. The app confirms, clears its own visible/pending windows on success, and retains its EventSource. Mutation tests use fixtures only.
-- Supported textual levels: fatal, error, warn, info, debug, trace. No module catalogue route exists; the app derives up to 100 names from received entries in the current viewer session.
+A provider can hold connections without transferring bytes. Live provider charts use samples from the pool. Recorded statistics use the selected window. Overview alerts start at 24 hours. Indexer success includes degraded imports. Zero grabs leaves the success rate undefined.
 
-Logs are retained upstream in a byte/entry-bounded process-local ring, not durable history. Restarting the process resets sequences; a REST refresh/reopening Logs recovers that reset. No healthy-feed periodic probe is added solely to detect restarts. Retention eviction and mobile caps can remove older records; seamless replay is limited to what the server still retains.
+### System and media
 
-Upstream normally redacts credential-shaped top-level strings and URL credentials, but `LOG_SENSITIVE_INFO` can disable that protection and arbitrary nested metadata is not universally redacted upstream. AIOMobile additionally masks nested credential/header/cookie fields and recognizable credential text for display, copying and downloads. This is pattern-based protection, not a guarantee that arbitrary prose never contains sensitive content. Leave sensitive server logging disabled and treat downloaded troubleshooting logs as private.
+| Route | Purpose |
+| --- | --- |
+| `/system` and `/system/stream` | CPU, memory, disk and uptime on Overview |
+| `/tasks` | Latest task results and schedules |
+| `/media-info` | Stored files, probe outcomes, timings, ffprobe and optional lookup coverage |
+| `/media-info/live` and `/media-info/live/stream` | Queue and active jobs |
+| `/media-info/probes` | Recorded attempts with paging, search and outcome filters |
+| `/media-info/files` | Stored names, sizes, container and tracks. Returns `items`, `total` and `capped`. |
 
+The Media Info screen checks the summary before opening its other feeds. Lookup coverage counts eligible results over 24 hourly buckets on the reporting process. Repeated results count again. A restart resets the counters.
 
-## Read-only instance monitoring (2026-10-06)
+#### Stream title matching
 
-System, tasks and library contracts were inspected at the supported `70ffb17a7bb99dd73dbab257af040b04f56eaa42` commit. Media Info uses newer upstream `147773cb80d5fd38a1dae7924b6b610abf1d92a9`. Read-only container inspection confirmed the running nightly image contains and mounts `/media-info`, with matching shipped summary/prober/attempt declarations. This confirms deployed code support, not authenticated production responses. No live provider/indexer/stream activity was tested.
+Visible [stream entries](../src/components/StreamName.tsx) can query stored files independently of the Media Info screen. For a Usenet target with a 40-digit hexadecimal hash, the query uses `q=nh1:<hash>` with a limit of 100. Otherwise it searches by filename with a limit of 20. The full target key stays out of the query.
 
-- GET `/system`, SSE `/system/stream`: CPU/process/system memory/disk/uptime, raw SSE metrics every 5s. Overview uses process CPU, RSS and uptime with optional system details. System metrics are not presented as container quotas. The API's optional historical sample buffer is omitted from the compact card's in-memory projection.
-- GET `/tasks`: `{ tasks, instanceId }`, shown under More → Background tasks; displayed task fields include `running`, `enabled`, `lastStatus`, `lastRunAt`, `lastDurationMs`, `lastError` and `nextRunAt`. Failed counts are latest task results, not a 24h request error rate. All entries remain inspectable; the first five prioritize errors/running/recent work. No manual-run route is called.
-- GET `/logs?order=desc&limit=5&level=error,warn,fatal`: a small Overview preview using existing LogSnapshot validation/parser/masking. It refreshes at the configured historical interval; no second log SSE socket. Retention limits still apply.
-- Library search and paging use GET `/engine/library?kind=usenet&limit=20&offset=...&sort=activity&dir=desc&q=...&states=...` on AIOStreams `2026.12.03.1421-nightly`. This endpoint returns `{ items, total }`, epoch-millisecond timestamps, and file counts. The Active filter covers inspecting and streaming releases. Available uses the server's `ready` state. Opening release details fetches GET `/usenet/library/:hash/files` and displays the first 100 files.
-- When the Engine Library route returns 404, AIOMobile uses GET `/usenet/library` with the stable `statuses` filter and `{ entries, total }` response. Stable lists include files and ISO `addedAt`/`lastUsedAt` timestamps. Recheck timestamps use epoch milliseconds on both contracts.
-- Availability counts use one `limit=1` query per filter and cover the whole library, independent of search and pagination. Status changes during a refresh can affect counts across requests. The nightly SSE route `/engine/library/stream` sends `{ type: 'change' }` notifications. While the view is active, notifications schedule one page refresh after one second and one count batch after five seconds. Further events within each window share that refresh. If the visible page no longer exists, AIOMobile fetches the last available page. Periodic REST and manual refresh work on both contracts.
-- GET `/engine/status` supplies the Usenet engine state, program version and uptime, network route and WireGuard state, library counts, and disk usage. AIOMobile displays the route type and tunnel state without retaining network addresses. The engine card is omitted on servers that return 404.
-- GET `/media-info`: summary of stored files, outcome counts, timings and ffprobe availability. The outcome window follows the server's 24 hourly buckets ending with the current hour, rather than calendar-day totals. A 404 suspends automatic retries and subordinate feeds until explicit refresh/reopening; older servers remain usable.
-- GET `/media-info/live`, SSE `/media-info/live/stream`: `{ enabled, jobs, limits, ffprobe }`, raw change-only snapshots; default tick 1s with 15s comment heartbeat. Only job stage/kind/file/byte count is shown; first 50 jobs are rendered. Named `finished` events exist upstream but are not consumed here: totals and history use the configured periodic refresh and manual Refresh. No probe is started/cancelled.
-- GET `/media-info/probes?limit=20&offset=...&q=...&outcome=...`: `{ items, total, capped }`, recorded attempts with stored/applied/empty/failed/timeout/cancelled outcomes, errors, bytes/tracks and timings.
-- GET `/media-info/files?limit=20&offset=...&q=...`: `{ items, total, capped }`, stored file metadata and container-ordered video/audio/subtitle tracks. Capped counts display a `+` suffix. File duration is seconds, track bitrate uses bits/s. “Applied” probes without a trusted identity were used once and need not appear as stored files.
+The [matcher](../src/lib/streamMedia.ts) requires one exact basename and positive byte-size match. It skips capped or incomplete results. Without a match, the app falls back to release-name parsing. It never submits a probe or calls an external title service.
 
-New contracts use runtime shape checks before render/SSE acceptance. Library/probe/file responses are projected to displayed fields: passwords, source NZB URLs, archive layouts, release identities and unknown metadata are dropped before Resource/sample retention. Credential-shaped strings in displayed metadata/errors are masked using the existing log text masker. This retains existing pattern-based limitations; it is not a promise to remove all possible secrets from arbitrary prose.
+At most two lookups run together. The in-memory cache holds up to 100 results for the current instance. Matches expire after five minutes and misses after one minute. An unsupported route stops further lookups until the app reloads or the instance changes.
 
-Usenet renders `pool.globalDownloadsInUse`, `globalDownloadMax`, `globalDownloadsOnWire`, `globalDownloadsWaiting` and segment-cache hit/miss/disk metrics. The nightly engine uses on-wire fetches for `globalDownloadsInUse`. The dashboard shows the reported waiting count on both contracts and displays reserved capacity only when the in-use count exceeds the on-wire count. A cache with no hits or misses shows “No requests yet.” Missing or nonfinite numeric fields show unavailable.
+## Live logs
 
-System/warnings are Overview-only resources, with one retained snapshot each; Background tasks, Library and Media Info are mounted only on their screens. Existing foreground/offline suspension, session cookies, auth failure suspension, manual refresh and static-only PWA caching apply. Newly added Overview preferences append to older saved layouts without losing pin/order values. The removed task section is filtered out of saved layouts, preserving all other sections' pins/order.
+| Route | Behavior |
+| --- | --- |
+| `/logs` | Initial view requests 200 records in ascending order. Overview requests five recent warnings, errors or fatal entries. |
+| `/logs/stream` | Each event carries a sequence ID and a raw log line. Replayed sequences are deduplicated. |
+| `/logs/export` | Both `format=log` and `format=json` return newline-delimited records. The client masks lines and limits the response to 20 MiB. |
+| `POST /logs/clear` | After confirmation, sends `{"confirm":true}` and clears the whole server buffer regardless of filters. |
 
-## Retained usage and addon monitoring (2026-10-06)
+Search uses `q`, optional `regex=true` and comma-separated `level` and `module` values. The viewer derives module names from received entries. Exports use the current filters against retained server records.
 
-- Usenet recorded activity uses existing `/usenet/stats` `totals` and `throughput` buckets for bytes/articles/errors; `firstSeenAt` is the earliest retained activity, not a completeness guarantee. Data/articles and global/per-user bandwidth use cumulative step graphs that sum only returned buckets. Steps occur at bucket ends (clipped to `generatedAt` for a partial latest bucket); flat sections indicate no additional recorded activity, not measured zero throughput. Inspection preserves absent versus recorded-zero buckets. One bucket still draws its recorded contribution, and an empty response has no graph. Fixed windows use response time metadata; All starts at the earliest returned bucket. Whole boundary buckets are included and labeled: bucket sums are not rescaled to match summary/accounting totals. Usenet errors use dated counts. Provider rates/averages use the selected stats window; historical rows distinguish removed providers from configured providers outside a received, usable live pool snapshot. A failed or missing live feed does not prove provider absence. No historical per-provider graph endpoint is invented.
-- Overview and Streams show the configured global stream cap (`summary.connectionLimit=0` means unlimited) and separately count reported sessions with `activeReads>0`. Upstream admission uses open reads, not activity states; idle sessions use no slot. Replica snapshots can omit open reads, so the count is not authoritative global occupancy.
-- `BandwidthOverview.seriesByUser` provides individual sparse bucket series and an optional `aggregated` line for users outside the server's individual-series limit. Empty username without `aggregated` means unidentified streams, kept distinct from the combined line. Global gauges use `periodTotal`; per-user gauges only use `byUser[].bytes` when the selected/returned window is `30d`, matching configured limits. 24h/7d rows display totals and explain how to select the accounting period, without a mismatched percentage. Over-limit percentages remain visible while meters clamp to their maximum; zero limit is unlimited. No extra accounting-period request is made for short windows.
-- Historical stream details show request count, last activity, recorded end and session span (`endedAt ?? lastSeenAt` minus `startedAt`). Span includes pauses/idle time and is not playback duration. Missing ends are labeled; inconsistent timestamp order yields an unavailable span.
-- GET `/analytics/addons?range=24h|7d|all`: `{ total, customEndpoints, addons }`, mounted under More → Addon health. Rows expose `presetId`, `requests`, `share`, `errors`, `errorRate`, `errorKinds` and nullable `avgLatencyMs`. Unlike Usenet rates, addon `share`/`errorRate` are percentages from 0–100. `total` counts non-overridden preset requests; `customEndpoints` counts requests to overridden URLs, not distinct endpoint URLs. Those requests are not assigned per-addon error/latency rows. The supported upstream repository uses recent raw events for 24h/7d; both its 30d and all paths return all retained daily rollups without a 30-day filter. AIOMobile therefore omits 30d and labels all as All rollups. Collection/retention settings limit coverage, and empty data is not interpreted as healthy. No configure-page per-user contribution metrics are inferred.
-- Addon health also displays per-preset `avgLatencyMs` as solid horizontal bars on a shared linear millisecond axis, slowest first. Selected period and search match the error-rate section; card sorting and paging do not reorder or truncate the chart. Nullable latency stays Unavailable; no-request rows have no bar; recorded zero remains 0 ms. View data exposes the averages and request counts. No latency percentiles, timelines or new requests are inferred.
-- Addon impact ranks search-matching presets by recorded error count by default and can switch to the returned `errorRate` on a shared 0–100% scale. Rankings use the selected period and are independent of detail-card sorting and pagination. Counts and rates appear beside each bar and in View data. Rate mode gives zero-request rows no percentage. Custom URL requests are excluded.
-- Addons reuse existing foreground/offline/auth suspension and periodic/manual refresh, retain one projected snapshot, and render twenty filtered/sorted rows per page with expandable request-share/error details. A 404 suspends automatic requests until explicit refresh/reopen/range selection. No addon tests/requests, task runs or provider/indexer operations are started. Unknown addon metadata is discarded before retention and credential-shaped displayed fields use existing pattern masking.
-- New runtime checks validate bandwidth window/period metadata, user totals/limits/series, richer history fields, Usenet aggregate/bucket numeric values and historical provider markers, addon percentages/error-kind counts/nullable latency, and nonnegative integer stream-cap counts and active-read counts before rendering. These are checks for supported contracts, not a universal schema.
+The initial `nextSeq` includes nonmatching records. The `since` cursor is exclusive. The server’s ring buffer and sequence counters belong to the running process. Refresh or reopen Logs after a restart if entries stop arriving. See [log types](../src/api/logTypes.ts) and [feed handling](../src/hooks/useLogs.ts).
 
-Source evidence: `packages/core/src/stream-sessions/{service,bandwidth}.ts`, `packages/core/src/usenet/integration/dashboard/stats.ts`, `packages/core/src/analytics/repository.ts`, and dashboard routes at supported commit `70ffb17a7bb99dd73dbab257af040b04f56eaa42`. Source/fixture validation does not prove authenticated deployed payloads.
+## Refresh and storage
 
-## Live connections presentation — 2026-10-22
+- The stream and Usenet feeds persist across tabs. Live charts retain 30, 60 or 120 samples. A lost connection or suspension starts a new segment.
+- The default REST fallback interval is 15 seconds. Historical views refresh every 60 seconds by default. Logs have their own reconnect and polling rules.
+- A 401 means sign-in is required. A 403 means access was denied. See [connection labels](../src/hooks/useConnection.ts) for partial and stale states.
+- The service worker caches static files under `/mobile/`. Browser storage holds preferences and alert dismissals. Monitoring snapshots and log entries stay in memory.
 
-The compact provider panel follows the layered-bar approach in upstream `packages/frontend/src/app/dashboard/usenet/stats-page.tsx` at `89312b535f7e1eda9c81b1f0de3b62730bd7e22e`. Faint width is `total/max`; solid width is `acquired/max`, labeled in use rather than proof of active transfer. Provider speed is the sampled per-connection EWMA, which can persist while idle. Existing `/usenet/live` fields and refresh lifecycle are reused; `total` is now checked for a finite numeric value. Warning summaries open existing provider details and preserve the selected history window.
+## Version checks
 
-## Provider priority groups — 2026-10-29
+`GET /api/v1/status` sits outside the dashboard prefix. It supplies version, channel and optional build details. An explicit release check fetches one page of up to 100 releases from the public GitHub API for `Viren070/AIOStreams` without cookies or referrer. Incomplete results can yield a lower bound or an inconclusive comparison.
 
-Live connections joins pool providers to nonremoved `/usenet/stats` rows by ID and matching backup flag to obtain `priority`. Groups use both priority and backup status, with regular groups first and ascending priority within each tier. The first two known regular groups are labeled Primary/Secondary; configured numbers remain visible. Shared known-priority groups are labeled Load balanced; missing/invalid priorities remain unavailable and never imply balancing. Existing snapshots can lag configuration changes.
+## Source attribution
 
-Source of truth: [official Usenet guide](https://docs.aiostreams.viren070.me/guides/usenet/#dashboard-setup-once-per-instance) for ordering and backup fallback, supplemented by upstream `packages/frontend/src/app/dashboard/usenet/_components/provider-editor.tsx` for equal-priority load balancing. No configuration requests or writes are added.
+The [original upstream snapshot](https://github.com/Viren070/AIOStreams/tree/70ffb17a7bb99dd73dbab257af040b04f56eaa42) supplied the interfaces and masking patterns credited in [NOTICE](../NOTICE).
 
-## Indexer outcome visualization — 2026-10-29
+- Stream and Usenet queries live under `packages/frontend/src/app/dashboard/{streams,usenet}/queries.ts`.
+- Dashboard routes live under `packages/server/src/routes/api/dashboard/`. Session checks use `packages/server/src/middlewares/auth.ts`.
+- Log records and masking come from `packages/core/src/logging/{ring-buffer,logger,redact}.ts`.
+- Version and coverage fields were checked against [v2.36.0](https://github.com/Viren070/AIOStreams/tree/ce6244454ee131bf0945b2bd6abc670a449b224d). Engine Library support was checked separately on the December 3, 2026 nightly.
 
-The Indexers chart reuses received `/usenet/stats` indexer aggregates for the selected window and optional exact-indexer route. Completion is `(sum(ok) + sum(degraded)) / sum(grabs)`, matching upstream import-time success semantics; it does not report playback or whole-file availability. Stacked outcomes require nonnegative integer counts and `ok + degraded + failed == grabs`; inconsistent counts suppress the completion display. No-grab windows omit the chart.
-
-Grab-share tiles use each displayed indexer's grabs divided by the displayed total, sorted by grab count and partitioned into proportional rectangular areas. Zero-grab indexers retain their existing details but receive no area. An always-visible color-matched key exposes every nonzero indexer's name, count and percentage, including tiles too small to label. Tile names use one font size; size container queries reserve complete name lines before displaying percentages or grab counts. No timeline, new request, configuration write, or probe is added.
-
-## Per-indexer success bars — 2026-10-29
-
-The separate Success rate by indexer section follows Import outcomes and precedes the card-sort controls. It uses existing selected-window, exact-indexer-filtered aggregates, with `(ok + degraded) / grabs`, matching upstream success semantics. Received snapshot window metadata labels the chart so retained data does not acquire the requested window label before refresh completes. Nonnegative integer counters must partition the grab total before a meter is displayed; zero grabs has no percentage and inconsistent counts are unavailable. Rows sort highest success first, alphabetically for ties, independently of the detail-card sort controls. All bars use the same 0–100% scale and accessible meter values. No extra requests, writes or probes.
-
-## Tiny transfer display filter — 2026-10-29
-
-- AIOMobile hides sessions with cumulative `bytesServed < 65536` from active cards, Overview cards/counts and stream history by default. The More → Settings → Streams section’s Show all transfers switch is a device-local boolean preference, defaults off for older preferences, and also governs Overview. It does not infer watched status, alter throughput/bandwidth totals or delete server records. Paused/buffered sessions stay visible after crossing the threshold; small failed starts can be hidden along with probes/preloads.
-- The upstream history endpoint has no minimum-byte predicate. Filtered pages scan up to five 100-row batches to fill twenty visible records, with a one-row count lookup for oldest-first traversal. Only established q/username/transport/limit/offset parameters reach AIOStreams. Cursors count examined records, including hidden ones; only cursors and the current page remain in memory. Pages report checked/hidden records rather than using the unfiltered server total as a matching count. A long run of tiny records exposes Next and an explicit continuation state. Show all retains the original server-count pagination.
-- The scanner uses the existing request validation, cookie authentication, no-store and timeouts. History refresh retains the existing foreground/offline/auth suspension, manual refresh and abort-on-unmount behavior; scanning stops between requests if backgrounded/offline. Concurrent additions or retention changes can shift offset-based pages, as with existing history pagination.
+[Earlier contract notes and detailed source references](https://github.com/thetoadsage/aiomobile/blob/df1077ca8844783678bde8ba02b7fc2b2ff6384c/docs/api-contract.md)

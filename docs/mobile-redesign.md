@@ -1,25 +1,14 @@
-# Mobile monitoring UI
+# Mobile layout
 
-The layout groups related monitoring data for scanning and operating the app on a phone, with a two-column overview on wider screens.
+The [README gallery](../README.md#a-look-inside) shows the current interface. The main tabs stay within reach at the bottom of the screen. Open **More** for reports, library tools and settings.
 
-- Overview shows live bandwidth, active streams, Usenet speed, errors and the streaming/paused/idle breakdown.
-- Stream cards separate identity, activity, throughput and file position. Bytes served and file size remain explicitly labeled; neither is the file position.
-- Provider connections precede the throughput chart. Provider and indexer metrics use simple dividers and readable columns.
-- Shared typography, spacing, quiet surfaces and status colors apply across all screens. Navigation and controls retain keyboard focus, touch targets, safe-area handling and reduced-motion support.
-- Five [themes](themes.md), stream search/sorting, attention links and [overview customization](monitoring-tools.md) are available without changing existing API fields or confirmation flows.
+- **Overview** keeps the session count and throughput together. The configurable sections below can use two columns on wider screens.
+- **Streams** shows identity and media details above the current rate, file position and transfer totals. Open a card for the chart and original filename.
+- **Usenet** separates live provider measurements from retained activity. Provider rows show open connections and the subset in use.
+- **Logs** prioritizes readable entries on short landscape screens. Detailed filters stay available through **Filters**.
 
-## Screenshots
-
-These captures use synthetic test fixtures, not production monitoring data.
-
-| Overview | Settings | Usenet |
-| --- | --- | --- |
-| ![Overview](screenshots/mobile-polish/overview.png) | ![Settings](screenshots/mobile-polish/settings.png) | ![Usenet](screenshots/mobile-polish/usenet.png) |
-
-![Desktop overview](screenshots/mobile-polish/desktop.png)
+[Themes](themes.md) · [Layout controls](usage.md#customize-your-screens) · [Original design review](https://github.com/thetoadsage/aiomobile/blob/df1077ca8844783678bde8ba02b7fc2b2ff6384c/docs/mobile-redesign.md)
 
 ## Validation
 
-The UI build passed production build/typecheck, lint, 26 unit tests and all 51 Chromium browser tests. Coverage includes ten routes at phone, landscape, tablet and desktop widths from 320px to 1280px; all five themes; contrast; keyboard controls; persistence; settings validation; search/filter/sort; overview ordering; authentication; live updates; confirmation actions; and service-worker behavior.
-
-WebKit could not launch because required system libraries are missing. Safari and physical-device behavior remain unverified.
+See the [testing guide](validation.md) for browser setup, fixture checks and device testing.

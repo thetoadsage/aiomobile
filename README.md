@@ -6,12 +6,24 @@
 
 **Your AIOStreams dashboard, made for your phone.**
 
-Streams, Usenet, bandwidth and logs in an installable web app.<br>
+See what’s playing, check provider health and follow live logs.<br>
 Connects to your existing [AIOStreams](https://github.com/Viren070/AIOStreams) instance using its admin login.
 
-[Get started](#get-started) · [User guide](docs/usage.md) · [Changelog](CHANGELOG.md)
+[Get started](#get-started) · [Screenshots](#a-look-inside) · [User guide](docs/usage.md) · [Changelog](CHANGELOG.md)
 
 </div>
+
+## Get started
+
+You need admin access to an HTTPS instance with the [AIOStreams dashboard APIs](docs/api-contract.md). AIOMobile serves static files alongside it. There’s no separate database or account to set up.
+
+**Already installed?** Open `https://YOUR-AIOSTREAMS-HOST/mobile/` and sign in. Leave **AIOStreams base URL** blank. On iPhone, [add it to your Home Screen](docs/usage.md#add-to-your-iphone-home-screen).
+
+**Setting it up?** Choose the instructions that match your server.
+
+- [Docker Compose with Traefik](deploy/INSTALL.md#install-from-source-with-traefik)
+- [Nginx or another reverse proxy](deploy/INSTALL.md#other-reverse-proxies)
+- [Update an existing installation](deploy/INSTALL.md#updating-an-existing-deployment)
 
 ## A look inside
 
@@ -38,22 +50,12 @@ Select any screenshot to view it at full size.
 
 ## What you can do
 
-- **See what’s streaming.** Follow live speeds and file positions, or search past sessions. Stream cards show episode names and use matching Media Info records for video and audio details.
-- **Watch Usenet activity.** Provider priority groups, live connections, throughput and retained usage charts.
-- **Check imports and health.** Indexer outcomes, success rates, addon error/response-time charts, background tasks and media information.
-- **Make it yours.** Six themes, customizable layouts for Overview, Streams and Usenet and a Home Screen app on iPhone.
+- **Follow a stream.** See the episode, audio and video format, transfer speed and file position. Search past sessions by filename or user.
+- **Check Usenet.** Compare provider connections, throughput and errors. Open the library to check a release.
+- **Investigate a problem.** Jump from an alert to a provider or indexer, filter logs, or compare addon errors and response times.
+- **Set up your dashboard.** Choose from [six themes](docs/themes.md). Show, hide, pin and reorder sections independently on Overview, Streams and Usenet.
 
-Static frontend, no separate backend. Monitoring data stays out of the offline cache.
-
-## Get started
-
-You need an HTTPS AIOStreams instance with admin access and the [supported dashboard APIs](docs/api-contract.md).
-
-1. Follow the **[installation guide](deploy/INSTALL.md#install-from-source-with-traefik)** for Docker + Traefik, or [use another reverse proxy](deploy/INSTALL.md#other-reverse-proxies).
-2. Open **`https://YOUR-AIOSTREAMS-HOST/mobile/`**, leave **AIOStreams base URL** blank, and sign in.
-3. On iPhone, use Safari’s **Share → Add to Home Screen**. Sign in again inside the installed app if needed.
-
-Already installed? Follow the [update guide](deploy/INSTALL.md#updating-an-existing-deployment), then tap **Update** when the app prompts you.
+The app caches its interface for offline use. You need a connection for monitoring. [Read the user guide](docs/usage.md) for chart meanings, controls and troubleshooting.
 
 ## Development
 
@@ -64,7 +66,9 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173/mobile/`. Set `AIO_DEV_TARGET=https://aio.example.com` to proxy an instance during development; production cookies are separate from localhost.
+Open `http://localhost:5173/mobile/`. For live data, start Vite with `AIO_DEV_TARGET=https://aio.example.com npm run dev` instead. This proxies `/api` and `/login`. Use a trusted development network because the dev server listens on all interfaces.
+
+Run the checks from the repository root. The browser suite starts its own fixture server.
 
 ```sh
 npm run lint
@@ -74,8 +78,8 @@ npx playwright install chrome webkit
 npm run test:e2e
 ```
 
-The build writes `dist/`. Browser tests use synthetic fixtures. Chromium tests use stable Google Chrome with its sandbox enabled. Keep Chrome up to date. See [validation](docs/validation.md) and [release packaging](deploy/INSTALL.md#building-release-archives) for details.
+The build writes `dist/`. Browser tests use synthetic data, WebKit and sandboxed stable Chrome. [Testing guide](docs/validation.md) · [Package a release](deploy/INSTALL.md#building-release-archives)
 
 ---
 
-[User guide & troubleshooting](docs/usage.md) · [API contract](docs/api-contract.md) · [AGPL-3.0 license](LICENSE) · [Attribution](NOTICE)
+[Documentation](docs/README.md) · [Report a security issue](https://github.com/thetoadsage/aiomobile/security/advisories/new) · [AGPL-3.0 license](LICENSE) · [Attribution](NOTICE)

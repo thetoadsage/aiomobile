@@ -66,7 +66,16 @@ for payload in [source, static]:
 
 outputs = [archive(f'AIOMobile-v{VERSION}-deploy.tar.gz', static), archive(f'AIOMobile-v{VERSION}-source.tar.gz', source)]
 (OUTPUT / 'SHA256SUMS').write_text(''.join(f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n' for path in outputs))
-notes = f'''# AIOMobile v{VERSION}\n\nFirst tested release: a mobile-first monitoring PWA for AIOStreams, served at /mobile/ on the existing instance origin.\n\nIncludes Overview, Streams/Details, Usenet/Providers, Indexers, History/Bandwidth, Settings, live SSE with REST fallback, cookie-session authentication, confirmed stream stop, and static-only offline support.\n\nAssets:\n- AIOMobile-v{VERSION}-deploy.tar.gz: ready-built static app, portable Compose/Nginx configuration, installation guide and license.\n- AIOMobile-v{VERSION}-source.tar.gz: corresponding source, lockfile, tests and build/release scripts.\n- SHA256SUMS: SHA-256 checksums of both archives.\n\nTypeScript, lint, build, seven unit tests and fourteen Chromium/WebKit tests passed; the operator reported live testing passed. The agent has not independently verified authenticated live payloads or physical iPhone installation.\n\nNo new backend or auth system. Existing AIOStreams admin access is required. Match your existing Traefik authentication middleware when deploying. AGPL-3.0-only; see LICENSE and upstream NOTICE.\n'''
+notes = f'''# AIOMobile v{VERSION}
+
+AIOMobile runs at `/mobile/` on your existing AIOStreams site. Sign in with an AIOStreams admin account.
+
+- `AIOMobile-v{VERSION}-deploy.tar.gz` includes the built site, Compose and Nginx configuration, and installation guide.
+- `AIOMobile-v{VERSION}-source.tar.gz` includes the source, lockfile, documentation, tests and build scripts.
+- `SHA256SUMS` lists the SHA-256 digest of each archive.
+
+Verify your download before extracting it. For installation, open `README.md` in the deployment archive. Both archives include `CHANGELOG.md`, `LICENSE` and `NOTICE`.
+'''
 (OUTPUT / 'release-notes.md').write_text(notes)
 print(f'Prepared v{VERSION}:')
 for path in outputs:

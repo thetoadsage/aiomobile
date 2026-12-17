@@ -1,12 +1,19 @@
-# AIOMobile release deployment
+# Install AIOMobile
 
-AIOMobile is a static monitoring PWA for an existing AIOStreams instance. Serve it at `/mobile/` on the same origin as AIOStreams and leave its base URL setting blank. It uses the existing admin session cookie; no backend, provider credentials, or new authentication system is required.
+Serve AIOMobile at `/mobile/` on the **same HTTPS origin** as AIOStreams. Your existing server handles admin login, API requests and live updates. Route only `/mobile` and `/mobile/…` to the static files.
 
-The deployment archive includes `compose.yaml`, `nginx.conf`, `.env.example`, `site/mobile/`, LICENSE, and NOTICE. The source archive includes the React app, pinned npm lockfile, build/test scripts, and documentation.
+| Starting point | Go to |
+| --- | --- |
+| Docker and Traefik already serve AIOStreams | [Build from source](#install-from-source-with-traefik) |
+| You downloaded a ready-built deployment archive | [Use an archive](#install-from-a-release-archive) |
+| You have a separate static server or proxy | [Other reverse proxies](#other-reverse-proxies) |
+| AIOMobile is already running | [Update](#updating-an-existing-deployment) or [roll back](#rollback) |
 
 ## Install from source with Traefik
 
-Requires Node.js **22.18+**, npm, Docker Compose and an existing Traefik setup.
+Use this path for the latest changes on `main`. You need Git, Node.js 22.18 or newer, npm and Docker Compose. The example assumes Traefik's Docker provider, a `websecure` entry point and an existing external network shared with Traefik.
+
+### 1. Build the site
 
 ```sh
 git clone https://github.com/thetoadsage/aiomobile.git
@@ -15,86 +22,87 @@ npm ci
 npm run build
 mkdir -p deploy/site/mobile
 cp -R dist/. deploy/site/mobile/
-cp deploy/.env.example deploy/.env
+cd deploy
 ```
 
-Edit `deploy/.env` to match your existing setup:
+You can build elsewhere and transfer the prepared `deploy/` directory to the server. Include the hidden `.env.example` file.
 
-```dotenv
-AIOSTREAMS_HOSTNAME=aio.example.com
-AIO_DOCKER_NETWORK=aio_network
-AIO_TLS_RESOLVER=letsencrypt
-AIO_AUTH_MIDDLEWARE=authelia@docker
-```
+### 2. Configure routing
 
-Use only the hostname for `AIOSTREAMS_HOSTNAME`, without `https://` or `/mobile/`. The other values must name your existing Docker network, TLS resolver and authentication middleware.
+Work in the directory containing `compose.yaml`. Keep this Compose project separate from AIOStreams. For a **new** installation, run `cp .env.example .env`, then edit `.env`.
 
-Start the standalone static service:
+| Variable | Example | What to enter |
+| --- | --- | --- |
+| `AIOSTREAMS_HOSTNAME` | `aio.example.com` | Hostname only, without the scheme or path |
+| `AIO_DOCKER_NETWORK` | `aio_network` | External network Traefik uses to reach the container |
+| `AIO_TLS_RESOLVER` | `letsencrypt` | Your certificate resolver |
+| `AIO_AUTH_MIDDLEWARE` | `authelia@docker` | Your existing authentication middleware |
+
+An empty middleware value falls back to `authelia@docker`. If your proxy handles authentication another way, adapt the router labels to match it. Keep existing access controls in place. No AIOStreams password or API key belongs in this file.
+
+### 3. Start the static server
 
 ```sh
-cd deploy
 docker compose -p aiomobile config --quiet
 docker compose -p aiomobile run --rm --no-deps aiomobile -t
 docker compose -p aiomobile up -d --no-deps aiomobile
 docker compose -p aiomobile ps
 ```
 
-Open `https://YOUR-AIOSTREAMS-HOST/mobile/` and sign in with an AIOStreams admin account. Leave the app's **AIOStreams base URL** setting blank. If your proxy uses Authelia, sign in there first. Keep this service separate from the existing AIOStreams Compose project. You can also build on another machine and copy the prepared `deploy/` directory to the server before starting Compose.
+The second command checks Nginx configuration. The container listens on port 8080 inside Docker. Its health check tests Nginx, so [verify the public route](#check-the-installation) too.
 
 ## Install from a release archive
 
-1. Verify the archive against SHA256SUMS before extracting.
-2. Extract the deployment archive to a new standalone app directory. Keep it outside the parent Compose include list.
-3. Copy `.env.example` to `.env` and set `AIOSTREAMS_HOSTNAME` to the existing AIOStreams hostname. Match your existing Docker network, authentication middleware, and TLS resolver. Keep your existing authentication middleware enabled.
-4. From that directory, run:
+1. Compare the deployment archive’s SHA-256 digest with its entry in `SHA256SUMS`. Check the release notes for included features. Older archives can differ from `main`.
+2. Extract the **deploy** archive into a new, empty directory. It already contains `site/mobile/`. The **source** archive requires a build.
+3. From the extracted directory, follow [Configure routing](#2-configure-routing) and [Start the static server](#3-start-the-static-server).
 
-```sh
-docker compose -p aiomobile config --quiet
-docker compose -p aiomobile run --rm --no-deps aiomobile -t
-docker compose -p aiomobile up -d --no-deps aiomobile
-docker compose -p aiomobile ps
-```
+## Check the installation
 
-Traefik handles only `/mobile` and `/mobile/…` through the new service. Existing API/login routes continue going to AIOStreams. The Nginx service publishes no host port and runs as UID/GID 101 on a read-only filesystem, with a pinned image digest, dropped capabilities, and Watchtower disabled.
+1. Open `https://YOUR-AIOSTREAMS-HOST/mobile/`. Complete any proxy sign-in, then sign in as an AIOStreams administrator.
+2. Leave **AIOStreams base URL** blank. Open Streams and Usenet. An empty stream list is normal when nobody is streaming.
+3. If you see a blank page, check that `/mobile/manifest.json`, `/mobile/sw.js` and the JS and CSS linked from the page return their own content. HTML in place of JavaScript usually means a missing file or a routing error.
+4. If data only updates periodically, check the proxy’s [live connection settings](#other-reverse-proxies).
 
-Other reverse proxies can serve `site/mobile/` at the same path; see [Other reverse proxies](#other-reverse-proxies) below.
+### iPhone testing
+
+In Safari, tap **Share → Add to Home Screen**. Turn on **Open as Web App** if offered, then tap **Add**. Launch the installed app and sign in again if prompted.
 
 ## Updating an existing deployment
 
-Keep the existing `.env`. Archive the current static directory/configuration before changes. Extract a new deployment archive to a separate staging directory and validate its configuration there first.
+Back up the site, configuration and private `.env` outside the web root. Build the new source in a separate checkout with `npm ci` and `npm run build`, or unpack a verified deploy archive into a staging directory.
 
-Copy new fingerprinted files from `site/mobile/assets/` into the live assets directory without deleting older assets; then copy the remaining static files. Retaining old JS/CSS prevents open clients from losing their existing build during an update. Deploy `index.html` and `sw.js` last so a new worker only advertises files already present. The app prompts users to activate a new worker.
-
-Static updates do not require restarting AIOStreams. If the static service configuration or Nginx image changes, recreate only the `aiomobile` service:
+For a source build, run this from the new checkout. Set `live` to the existing site’s **mobile directory**. For a deploy archive, set `new` to its extracted `site/mobile` directory.
 
 ```sh
-docker compose -p aiomobile up -d --no-deps aiomobile
+set -eu
+new=dist
+live=/path/to/aiomobile/site/mobile
+test -f "$live/index.html"
+cp -R "$new/assets/." "$live/assets/"
+cp -R "$new/icons/." "$live/icons/"
+cp "$new/manifest.json" "$live/"
+for file in index.html sw.js; do
+  cp "$new/$file" "$live/$file.new"
+  mv "$live/$file.new" "$live/$file"
+done
 ```
 
-Verify the shell, manifest, worker, icons, and fingerprinted assets over HTTPS. Dashboard APIs must still require an admin session. Sign in and check Streams, Usenet, History and Indexers.
+Keep old assets for open clients. Publish the worker last so it can fetch every file it references. Static changes need no restart. If the Nginx configuration or image changed, repeat [the service checks](#3-start-the-static-server) from the live Compose directory and recreate the static container if needed.
+
+[Check the installation](#check-the-installation), then reopen the app and tap **Update** if prompted.
 
 ## Rollback
 
-Restore the previous static snapshot/configuration and recreate only `aiomobile` if its configuration changed. Keep all assets used by both builds until clients have updated. To remove the static service and its Traefik route entirely:
+Use the backup as the source for the same copy sequence. Keep both sets of assets until open clients have updated. Restore the previous configuration if needed and recreate only the static service with `docker compose -p aiomobile up -d --no-deps --force-recreate aiomobile`.
 
-```sh
-docker compose -p aiomobile down
-```
-
-This leaves the external Docker network and deployment files intact. Installed clients may still open their cached shell until their browser site data is cleared.
-
-## iPhone testing
-
-Open the HTTPS URL in Safari. Sign in with an AIOStreams admin account. Tap Share → Add to Home Screen, enabling Open as Web App if shown. An installed app may need its own login. All live data requires a connection; the cached shell contains no authenticated API data.
-
-Compatibility: inspected upstream source commit is recorded in `docs/api-contract.md`; browser checks cover Chromium and WebKit. Physical iPhone installation should be checked by the operator. Avoid testing Stop on a stream unless interrupting that playback is intentional.
-
+To uninstall the standalone service and its route, run `docker compose -p aiomobile down` from its Compose directory. This leaves the external network and files intact.
 
 ## Other reverse proxies
 
-Build from source with `npm ci` and `npm run build`. Copy the contents of `dist/` to your static server's `mobile/` directory, preserving `assets/` and `icons/`. Serve `/mobile/` on the existing AIOStreams hostname. Keep your existing TLS, authentication, forwarded-header trust and API/login routing.
+From the source checkout run `npm ci` and `npm run build`. Copy the contents of `dist/` into your web root’s `mobile/` directory. A ready-built archive supplies the same files in `site/mobile/`.
 
-For Nginx, these locations assume the app is at `/srv/www/mobile/`. Add them inside your existing HTTPS server block:
+For Nginx, these locations assume the app is at `/srv/www/mobile/`. Add them inside your existing HTTPS server block. Apply your existing access controls to these locations too. Check any inherited security headers when adding location-specific headers.
 
 ```nginx
 location = /mobile { return 301 /mobile/; }
@@ -125,15 +133,15 @@ proxy_cache off;
 proxy_read_timeout 1h;
 ```
 
-Keep the existing `proxy_pass` and authentication directives. These snippets add static serving and SSE support; they do not replace the working AIOStreams proxy.
+Keep the existing `proxy_pass` and authentication directives. Validate the configuration before reloading, then [check the installation](#check-the-installation).
 
 ## Building release archives
 
-From the source checkout, with Node.js 22.18+ and Python 3 installed:
+Maintainers need the source checkout, Node.js 22.18 or newer, npm and Python 3.9 or newer. Check the version in `package.json` first. Packaging overwrites files of the same name in `releases/`.
 
 ```sh
 npm ci
 npm run release:package
 ```
 
-This validates and builds the app, then writes deployment/source archives, SHA256SUMS and release notes into `releases/`. The deployment archive includes `site/mobile/`, Compose/Nginx configuration and `.env.example`. Verify checksums before extracting. Preserve accepted archives; choose a new package version before packaging a new release under the same name. See [CHANGELOG.md](../CHANGELOG.md) for release history.
+This runs lint, unit tests, type checking and the production build. Run browser tests separately with `npm run test:e2e`. Review both archives, `SHA256SUMS` and the generated release notes before publishing. Include only checks performed for that build.
