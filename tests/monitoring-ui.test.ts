@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectAttention } from '../src/lib/attention';
+import { attentionSummary, collectAttention } from '../src/lib/attention';
 import { defaultOverview, moveOverview, normalizeOverview, orderedOverview } from '../src/lib/overview';
 import { filePosition, retainFilePositions, selectStreams } from '../src/lib/streams';
 import { liveStreams, liveUsenet, stats } from './fixtures';
@@ -62,6 +62,18 @@ describe('attention is evidence-based and links to specific sources', () => {
     const providers = [{...liveUsenet.pool.providers[0], acquired:0, queued:0, tripped:true, state:'offline' as const}, {...liveUsenet.pool.providers[0],id:'disabled',state:'disabled' as const,tripped:true}];
     const clean = {...stats,indexers:[{...stats.indexers[0],grabs:0,failed:0,fetchAuth:0,fetchLimited:0}],providers:[{...stats.providers[0],errorRate:.9,missRate:.9}]};
     expect(collectAttention(providers,clean)).toEqual([]);
+  });
+  it('summarizes visible sources and puts live authentication failures first',()=>{
+    const provider=liveUsenet.pool.providers[0];
+    const items=collectAttention([
+      {...provider,id:'queue',queued:1,available:0},
+      {...provider,id:'offline',state:'offline'},
+      {...provider,id:'auth',state:'auth_failed'}
+    ],stats);
+    expect(items.map(item=>item.id).slice(0,3)).toEqual(['provider:auth','provider:offline','provider:queue']);
+    expect(attentionSummary(items)).toBe('3 providers · 1 indexer · Authentication failed');
+    expect(attentionSummary(items.slice(2))).toBe('1 provider · 1 indexer · Fetches waiting');
+    expect(attentionSummary(items.slice(3))).toBe('1 indexer · 2 failed imports in 24h');
   });
   it('counts affected sources once and encodes names in links', () => {
     const providers=[{...liveUsenet.pool.providers[0],id:'p/1',tripped:true,throttled:true}];

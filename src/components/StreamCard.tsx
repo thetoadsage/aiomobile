@@ -4,7 +4,7 @@ import { bytes, speed } from '../lib/format';
 import { Badge } from './UI';
 import { Icon } from './Icon';
 function StreamCardView({ stream, open, furthestPosition: pct }: { furthestPosition?: number; stream: LiveStreamSession; open: (id: string) => void }) {
-  return <button className="card stream-card" onClick={() => open(stream.id)}>
+  return <button className="card stream-card" data-return={stream.id} onClick={() => open(stream.id)}>
     <div className="stream-top">
       <span className={`stream-avatar ${stream.transport}`}><Icon name={stream.transport === 'usenet' ? 'download' : 'streams'} size={21}/></span>
       <div className="stream-title"><span>{stream.username} <span className="stream-transport">· {stream.transport === 'usenet' ? 'Usenet' : 'Proxy'}</span></span><h3 title={stream.filename}>{stream.filename || 'Unnamed stream'}</h3></div>

@@ -1,6 +1,8 @@
 import type { Resource } from '../hooks/useData';
 import type { SystemMetrics, TasksSnapshot } from '../api/monitoringTypes';
 import type { LogSnapshot } from '../api/logTypes';
+import { useContext } from 'react';
+import { VisitContext } from '../hooks/useVisit';
 import { parseLog, maskLogText } from '../lib/logs';
 import { bytes, count, date, duration } from '../lib/format';
 import { Section, Status, Facts, Empty } from './UI';
@@ -21,6 +23,11 @@ export function TaskResults({ resource, loginUrl }: { resource: Resource<TasksSn
   ]}/></details>)}{ordered.length>5 && <details className="secondary-facts"><summary>{ordered.length-5} more tasks</summary>{ordered.slice(5).map(t=><div className="task-extra" key={t.id}><strong>{maskLogText(t.label)}</strong><span>{t.running ? 'Running' : t.lastStatus ?? 'Not run'}</span>{t.lastError && <p className="orange">{maskLogText(t.lastError)}</p>}<small>Last {date(t.lastRunAt ?? undefined)} · Next {date(t.nextRunAt ?? undefined)}</small></div>)}</details>}</div> : <Empty title="No tasks registered">Background tasks will appear when available.</Empty>)}</Section>;
 }
 export function RecentWarnings({ resource, loginUrl }: { resource: Resource<LogSnapshot>; loginUrl: string }) {
+  const visit=useContext(VisitContext);
   const logs=resource.data?.logs.flatMap(r=>{const parsed=parseLog(r.seq,r.line,r);return parsed ? [parsed] : [];}) ?? [];
-  return <Section title="Recent warnings" action={<a className="text-button" href="#logs">Logs →</a>}><Status resource={resource} loginUrl={loginUrl}/>{resource.data && (logs.length ? <div className="card warning-list">{logs.slice(0,5).map(log=><a href="#logs" className="warning-row" key={log.seq}><div><span className={log.level==='error' || log.level==='fatal' ? 'red' : 'orange'}>{log.level}</span><small>{date(log.ts)}{log.module ? ` · ${maskLogText(log.module)}` : ''}</small></div><p>{log.message}</p></a>)}<p className="caption">Recent retained logs; not a complete error history.</p></div> : <Empty title="No retained warnings">No warnings or errors in the server’s current log buffer.</Empty>)}</Section>;
+  return <Section title="Recent warnings" action={<a className="text-button" href="#logs">Logs →</a>}><Status resource={resource} loginUrl={loginUrl}/>{resource.data && (logs.length ? <div className="card warning-list">{logs.slice(0,5).map(log=><a href="#logs" className="warning-row" key={log.seq} data-return={'warning-'+log.seq}
+      onClick={event=>{
+        if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        visit?.filterLogs({levels:[log.level],modules:log.module ? [log.module] : []});
+      }}><div><span className={log.level==='error' || log.level==='fatal' ? 'red' : 'orange'}>{log.level}</span><small>{date(log.ts)}{log.module ? ` · ${maskLogText(log.module)}` : ''}</small></div><p>{log.message}</p></a>)}<p className="caption">Recent retained logs; not a complete error history.</p></div> : <Empty title="No retained warnings">No warnings or errors in the server’s current log buffer.</Empty>)}</Section>;
 }

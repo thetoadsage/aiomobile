@@ -1,3 +1,4 @@
+import { useVisitState } from '../hooks/useVisit';
 import { useEffect, useMemo, useState } from 'react';
 import { createLibraryLoader, libraryFilters, libraryLabels, loadLibraryCounts } from '../api/library';
 import type { LibraryEntry, LibraryFile, LibraryFilter, LibrarySnapshot } from '../api/monitoringTypes';
@@ -13,10 +14,10 @@ const origin = {playback:'Playback',dashboard:'Dashboard',sabnzbd:'Download clie
 const libraryDate = (value: string | number) => date(typeof value === 'number' ? value : Date.parse(value));
 
 export function Library({ settings, loginUrl }: { settings:Settings; loginUrl:string }) {
-  const [search,setSearch] = useState('');
-  const [filter,setFilter] = useState<{q:string;status:LibraryFilter | ''}>({q:'',status:''});
-  const [offset,setOffset] = useState(0);
-  const [engine,setEngine] = useState<boolean>();
+  const [search,setSearch] = useVisitState('library.search','');
+  const [filter,setFilter] = useVisitState<{q:string;status:LibraryFilter | ''}>('library.filter',{q:'',status:''});
+  const [offset,setOffset] = useVisitState('library.offset',0);
+  const [engine,setEngine] = useVisitState<boolean|undefined>('library.engine',undefined);
   const load = useMemo(() => {
     const loader = createLibraryLoader();
     return async (base: string, path: string, signal?: AbortSignal) => {
@@ -24,18 +25,19 @@ export function Library({ settings, loginUrl }: { settings:Settings; loginUrl:st
       if (!signal?.aborted) setEngine(data.engine === true);
       return data;
     };
-  },[]);
+  },[setEngine]);
   const selectStatus = (status: LibraryFilter | '') => {
     setFilter(value => ({...value,status}));
     setOffset(0);
   };
   useEffect(() => {
+    if (search.trim()===filter.q) return;
     const timer = setTimeout(() => {
       setFilter(value => ({...value,q:search.trim()}));
       setOffset(0);
     },500);
     return () => clearTimeout(timer);
-  },[search]);
+  },[search,filter.q,setFilter,setOffset]);
 
   const filters = libraryFilters(engine === true);
   const status = filter.status && filters.includes(filter.status) ? filter.status
@@ -49,7 +51,7 @@ export function Library({ settings, loginUrl }: { settings:Settings; loginUrl:st
     if (total !== undefined && offset > 0 && offset >= total) {
       setOffset(Math.max(0, Math.floor((total - 1) / 20) * 20));
     }
-  },[offset,total]);
+  },[offset,total,setOffset]);
   const counts = useData(settings.baseUrl,`/library/counts?source=${engine ? 'engine' : 'legacy'}`,Math.max(120,settings.historySeconds),engine !== undefined,false,1,true,loadLibraryCounts);
   const authError = [401,403].includes(resource.error?.status ?? 0);
   const countsAuthError = [401,403].includes(counts.error?.status ?? 0);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useVisitState } from '../hooks/useVisit';
 import type { AddonAnalytics, AddonRange } from '../api/usageTypes';
 import { useData } from '../hooks/useData';
 import type { Settings } from '../lib/settings';
@@ -8,11 +8,11 @@ import { Pagination } from '../components/Pagination';
 import { AddonErrorRates, type AddonRanking } from '../components/AddonErrorRates';
 import { AddonResponseTimes } from '../components/AddonResponseTimes';
 export function Addons({ settings, loginUrl }: { settings: Settings; loginUrl: string }) {
-  const [range,setRange] = useState<AddonRange>('24h');
-  const [search,setSearch] = useState('');
-  const [sort,setSort] = useState<'errors' | 'latency' | 'requests'>('errors');
-  const [ranking,setRanking] = useState<AddonRanking>('count');
-  const [offset,setOffset] = useState(0);
+  const [range,setRange] = useVisitState<AddonRange>('addons.range','24h');
+  const [search,setSearch] = useVisitState('addons.search','');
+  const [sort,setSort] = useVisitState<'errors' | 'latency' | 'requests'>('addons.sort','errors');
+  const [ranking,setRanking] = useVisitState<AddonRanking>('addons.ranking','count');
+  const [offset,setOffset] = useVisitState('addons.offset',0);
   const resource = useData<AddonAnalytics>(settings.baseUrl,`/analytics/addons?range=${range}`,settings.historySeconds,true,false,1,true);
   const rows = resource.data?.addons.filter(row => row.presetId.toLowerCase().includes(search.trim().toLowerCase())).slice().sort((a,b) => (sort === 'latency' ? (b.avgLatencyMs ?? -1)-(a.avgLatencyMs ?? -1) : sort === 'requests' ? b.requests-a.requests : b.errorRate-a.errorRate) || b.requests-a.requests || a.presetId.localeCompare(b.presetId)) ?? [];
   // The supported server's 30d path returns all daily rollups. Expose that truth as All.

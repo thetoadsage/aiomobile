@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Mobile navigation and monitoring
+
+- Return to a list with its filters, sort order, page and scroll position intact during the current visit. Back and Forward remember where a detail view opened.
+- Inspect live readings and historical buckets by dragging or using the keyboard.
+- Jump from Overview activity readings to the relevant screen, see affected sources in collapsed alerts and open warnings with matching log filters.
+- Filter logs quickly by severity and observed module. Show small transfers temporarily in Streams while keeping your saved preference.
+
 ### Reliability and performance
 
 - Show connection and access problems for the current screen. Break live charts across interruptions and show seconds on short time ranges.

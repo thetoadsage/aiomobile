@@ -26,7 +26,7 @@ export function ProviderConnections({ resource, stats, open }: {
   const regularGroups = orderedGroups.filter(group => !group.backup && group.priority !== undefined);
   const stale = !!resource.error || resource.mode === 'disconnected' || resource.mode === 'background';
   const reserved = pool ? pool.globalDownloadsInUse - pool.globalDownloadsOnWire : 0;
-  return <Section title="Live connections" action={<span className="muted">{pool ? count(pool.providers.length) : '—'} providers</span>}>
+  return <Section title="Live connections" action={<span className="muted">{pool ? count(pool.providers.length) : '—'} {pool?.providers.length===1 ? 'provider' : 'providers'}</span>}>
     <div className="provider-connections">
       {pool && <p className="connections-summary">
         {stale && 'Last snapshot · '}{count(pool.globalDownloadsOnWire)} on the wire · {count(pool.globalDownloadsWaiting)} waiting for capacity
@@ -51,7 +51,7 @@ export function ProviderConnections({ resource, stats, open }: {
                   const tone = stale ? 'muted' : health.warnings.length ? 'orange' : health.state === 'active' ? 'green' : 'muted';
                   const scale = (value: number) => `scaleX(${provider.max > 0 ? Math.max(0, Math.min(1, value / provider.max)) : 0})`;
                   return <li key={provider.id}>
-                    <button className="connection-row" onClick={() => open(provider.id)}>
+                    <button className="connection-row" data-return={provider.id} onClick={() => open(provider.id)}>
                       <span className="connection-name"><strong>{name}</strong>{provider.isBackup && <small>Backup</small>}</span>
                       <span className="connection-speed"><strong>{speed(provider.throughput)}</strong><small>{stale || !provider.acquired ? 'Last sample /conn' : 'Per connection'}</small></span>
                       <span className={`connection-state ${tone}`}><i aria-hidden="true"/>{health.label}{health.warnings.length > 0 && <span> · {health.warnings.length} {health.warnings.length === 1 ? 'warning' : 'warnings'}</span>}</span>

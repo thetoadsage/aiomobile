@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useVisitState } from '../hooks/useVisit';
+import { useEffect } from 'react';
 import type { StreamHistoryRow } from '../api/types';
 import { loadFilteredHistory } from '../api/streamHistory';
 import type { FilteredHistoryPage } from '../api/streamHistory';
@@ -11,12 +12,12 @@ import { Badge, Empty, Status, Facts } from './UI';
 type HistorySnapshot = { entries: StreamHistoryRow[]; total: number };
 type HistorySort = 'recent' | 'oldest';
 
-export function StreamHistory({ settings, loginUrl, activeIds }: { settings: Settings; loginUrl: string; activeIds: string[] }) {
-  const [search, setSearch] = useState('');
-  const [username, setUsername] = useState('');
-  const [transport, setTransport] = useState('');
-  const [sort, setSort] = useState<HistorySort>('recent');
-  const [filters, setFilters] = useState('');
+export function StreamHistory({ settings, loginUrl, activeIds, setReveal }: { setReveal:(show:boolean)=>void; settings: Settings; loginUrl: string; activeIds: string[] }) {
+  const [search, setSearch] = useVisitState('streamhistory.search','');
+  const [username, setUsername] = useVisitState('streamhistory.username','');
+  const [transport, setTransport] = useVisitState('streamhistory.transport','');
+  const [sort, setSort] = useVisitState<HistorySort>('streamhistory.sort','recent');
+  const [filters, setFilters] = useVisitState('streamhistory.filters','');
   useEffect(() => {
     const timer = setTimeout(() => {
       const query = new URLSearchParams();
@@ -26,10 +27,10 @@ export function StreamHistory({ settings, loginUrl, activeIds }: { settings: Set
       setFilters(query.toString());
     }, 350);
     return () => clearTimeout(timer);
-  }, [search, username, transport]);
+  }, [search, username, transport, setFilters]);
   const filtered = Boolean(search || username || transport);
   return <section className="section stream-history" aria-labelledby="stream-history-heading">
-    <div className="section-heading"><h2 id="stream-history-heading">Stream history</h2>{filtered && <button className="text-button" onClick={() => { setSearch(''); setUsername(''); setTransport(''); }}>Clear filters</button>}</div>
+    <div className="section-heading"><h2 id="stream-history-heading" tabIndex={-1}>Stream history</h2>{filtered && <button className="text-button" onClick={() => { setSearch(''); setUsername(''); setTransport(''); }}>Clear filters</button>}</div>
     <div className="stream-controls">
       <div className="filter-row"><label>Search filename<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Filename" autoComplete="off"/></label><label>Username<input type="search" value={username} onChange={event => setUsername(event.target.value)} placeholder="All users" autoComplete="off"/></label></div>
       <div className="segmented" aria-label="History transport">{['', 'usenet', 'proxy'].map(value => <button key={value} aria-pressed={transport === value} onClick={() => setTransport(value)}>{value === '' ? 'All' : value === 'usenet' ? 'Usenet' : 'Proxy'}</button>)}</div>
@@ -37,13 +38,14 @@ export function StreamHistory({ settings, loginUrl, activeIds }: { settings: Set
     </div>
     {settings.showAllTransfers
       ? <HistoryResults key={`${filters}:${sort}`} filters={filters} sort={sort} settings={settings} loginUrl={loginUrl} activeIds={activeIds}/>
-      : <FilteredHistoryResults key={`${filters}:${sort}`} filters={filters} sort={sort} settings={settings} loginUrl={loginUrl} activeIds={activeIds}/>}
+      : <FilteredHistoryResults setReveal={setReveal} key={`${filters}:${sort}`} filters={filters} sort={sort} settings={settings} loginUrl={loginUrl} activeIds={activeIds}/>}
 
   </section>;
 }
 
 function HistoryResults({ filters, sort, settings, loginUrl, activeIds }: { filters: string; sort: HistorySort; settings: Settings; loginUrl: string; activeIds: string[] }) {
-  const [page, setPage] = useState(0);
+  const scope=JSON.stringify([filters,sort]);
+  const [page, setPage] = useVisitState('streamhistory.page',0,scope);
   // The API orders completed sessions newest-first. Read its count only when
   // reverse paging is needed, then request the matching slice from the end.
   const oldest = sort === 'oldest';
@@ -57,7 +59,7 @@ function HistoryResults({ filters, sort, settings, loginUrl, activeIds }: { filt
   const resultTotal = oldest ? total : history.data?.total ?? 0;
   useEffect(() => {
     if (history.data && page > 0 && page * 20 >= resultTotal) setPage(Math.max(0, Math.ceil(resultTotal / 20) - 1));
-  }, [history.data, page, resultTotal]);
+  }, [history.data, page, resultTotal, setPage]);
   return <>
     {oldest && <Status resource={index} loginUrl={loginUrl}/>}
     {(!oldest || index.data) && <Status resource={history} loginUrl={loginUrl}/>}
@@ -66,8 +68,9 @@ function HistoryResults({ filters, sort, settings, loginUrl, activeIds }: { filt
   </>;
 }
 
-function FilteredHistoryResults({ filters, sort, settings, loginUrl, activeIds }: { filters: string; sort: HistorySort; settings: Settings; loginUrl: string; activeIds: string[] }) {
-  const [cursors, setCursors] = useState([0]);
+function FilteredHistoryResults({ filters, sort, settings, loginUrl, activeIds, setReveal }: { setReveal:(show:boolean)=>void; filters: string; sort: HistorySort; settings: Settings; loginUrl: string; activeIds: string[] }) {
+  const scope=JSON.stringify([filters,sort]);
+  const [cursors, setCursors] = useVisitState('streamhistory.cursors',[0],scope);
   const page = cursors.length - 1;
   const history = useData<FilteredHistoryPage>(settings.baseUrl, `/streams/history?${filters}&_sort=${sort}&_cursor=${cursors[page]}`, settings.historySeconds, true, false, 1, false, loadFilteredHistory);
   const rows = history.data?.entries.filter(stream => !activeIds.includes(stream.id));
@@ -77,6 +80,10 @@ function FilteredHistoryResults({ filters, sort, settings, loginUrl, activeIds }
     <HistoryCards rows={rows}/>
     {rows && !rows.length && <Empty title={history.data?.hasMore ? 'No larger transfers in these records' : 'No matching history'}>{history.data?.hasMore ? 'Choose Next to check more history, or enable Show all transfers under More → Settings.' : 'Try a different filter or enable Show all transfers under More → Settings.'}</Empty>}
     {history.data && <p className="caption">{history.data.hidden} tiny transfer{history.data.hidden === 1 ? '' : 's'} hidden in {history.data.scanned} checked records.{history.data.hasMore && !rows?.length ? ' More history is available.' : ''}</p>}
+    {!!history.data?.hidden && <button className="text-button" onClick={()=>{
+      setReveal(true);
+      document.getElementById('stream-history-heading')?.focus();
+    }}>Include small transfers this visit</button>}
     <div className="pagination"><button disabled={!page || busy} onClick={() => setCursors(value => value.slice(0, -1))}>Previous</button><span>Page {page + 1}</span><button disabled={busy || Boolean(history.error) || !history.data?.hasMore} onClick={() => { const next = history.data?.nextCursor; if (next !== undefined) setCursors(value => [...value, next]); }}>Next</button></div>
   </>;
 }

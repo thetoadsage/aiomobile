@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { chartPointer } from '../lib/chartPointer';
 import { bytes, count } from '../lib/format';
 import { recordedSelection, recordedSeries, type RecordedPoint } from '../lib/recordedChart';
 
@@ -33,11 +34,10 @@ export function RecordedChart({ points, label, bucketMs, from, to, unit = 'bytes
   return <div ref={container} className={`recorded-chart ${color}`}>
     <div className="recorded-chart-heading"><span>{label}</span><strong>{format(total)}<small>Recorded bucket total</small></strong></div>
     {!buckets.length ? <div className="chart-wait">No recorded buckets in this window</div> : <>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label}, ${buckets.length} recorded buckets. Accumulated ${format(total)}. Flat sections mean no additional activity recorded.`} onPointerDown={event => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const at = start + Math.max(0, Math.min(1, ((event.clientX - bounds.left) / bounds.width * width - left) / plotWidth)) * (end - start);
-        inspect(Math.min(slots - 1, Math.max(0, Math.ceil((at - start) / interval) - 1)));
-      }}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label}, ${buckets.length} recorded buckets. Accumulated ${format(total)}. Flat sections mean no additional activity recorded.`} {...chartPointer(position=>{
+        const at = Math.max(0, Math.min(1, (position-left)/plotWidth)) * (end-start);
+        inspect(Math.min(slots-1,Math.max(0,Math.ceil(at/interval)-1)));
+      })}>
         <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity=".26"/><stop offset="100%" stopColor="currentColor" stopOpacity=".035"/></linearGradient></defs>
         {[0, total / 2, total].filter((value, index, values) => values.indexOf(value) === index).map(value => <g key={value}><line x1={left} x2={width - right} y1={y(value)} y2={y(value)} className="recorded-grid"/><text x={left - 8} y={y(value) + 4} textAnchor="end">{format(value)}</text></g>)}
         <path d={`${path} L${x(end)},${baseline} Z`} fill={`url(#${id})`}/>

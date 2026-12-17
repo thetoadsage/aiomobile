@@ -10,6 +10,12 @@
 | Logs | Follow server logs, search/filter, pause the view, copy or export entries. |
 | More | History & Bandwidth, Indexers, Addon health, Background tasks, Usenet Library, Media Info and Settings. |
 
+## Returning to a screen
+
+Open a stream or provider, then tap **Back** to return to the list. AIOMobile remembers the list position, searches, filters, sort options and paging during your visit. Safari Back and Forward work across detail screens. Switching tabs starts fresh data requests when you return. If a session ends or a list shrinks, your original row may be gone.
+
+Reloading or changing the instance clears these in-memory controls. The saved preferences in Settings are separate.
+
 ## Library and Media Info
 
 **Usenet Library** shows release availability, failures, files and recheck dates, with search and status filters. **Media Info** shows the current probe queue, recorded attempts and stored video/audio/subtitle tracks. These views are read-only; they do not initiate imports, rechecks or probes. Media Info requires an AIOStreams version with the newer dashboard routes and shows an unavailable message when they are missing.
@@ -18,6 +24,8 @@ Media Info also shows the share of eligible stream results filled with metadata,
 
 ## Overview and alerts
 
+Tap **Active streams**, **To clients** or **From Usenet** to open Streams, History & bandwidth or Usenet. The collapsed **Needs attention** summary counts affected providers and indexers. Expand it to see active connection issues first, followed by recent historical problems. Tap a recent warning to open Logs filtered by its level and module, when available.
+
 Overview's **AIOStreams version** section shows the running version, channel, build time and commit when available. Expand **Build & updates** to check GitHub explicitly. Each check fetches one page of up to 100 releases for comparison with the running channel, without cookies, referrer or instance details. An incomplete list reports a lower-bound update count or an inconclusive result. **All releases** opens the upstream archive; this does not update the server or replace AIOMobile's own Update prompt.
 
 Dismiss **Needs attention** alerts with the X, or expand the list to dismiss individual sources. Dismissals stay on this device for up to 24 hours. New or increased failures and observed resolution followed by recurrence bring alerts back; dismissing an alert does not change server records.
@@ -25,6 +33,8 @@ Dismiss **Needs attention** alerts with the X, or expand the list to dismiss ind
 **Background tasks** shows the latest results, errors and scheduled runs under More. Opening this screen does not run tasks.
 
 ## Streams
+
+When small transfers are hidden, tap **Show this visit** above active sessions or **Include small transfers this visit** under history. Both actions include small transfers in the Streams tab until you choose **Hide small transfers**, reload or change instances. Overview continues to use the saved preference.
 
 **Streams** keeps the highest observed percentage as **Furthest file position** during the current visit, shared across Overview, stream cards and details. It holds between reads and backward seeks, then resets on reload, instance change or session removal. Buffering, seeks and end-of-file probes can put it ahead of playback, even at 100%; it does not measure watched progress. A session with no observed position stays unavailable.
 
@@ -47,6 +57,16 @@ Transfers below **64 KiB** (shown as 64 KB in the app) are hidden from active ca
 Choose **24H**, **7D** or **All rollups**. All rollups covers all retained daily aggregates, not a fixed month. A separate 30D option is omitted because the supported AIOStreams addon API returns the same unfiltered rollups for 30d and all.
 
 Search filters both charts and the detailed cards. Charts include all matching addons across card pages; the card sort control does not change chart ordering. A recorded zero stays 0.0% or 0 ms, a missing response time stays Unavailable, and an addon with no requests has no chart value. Custom URL request counts remain separate from the per-preset charts. Collection and retention settings limit coverage; an empty window or no recorded errors is not proof of current availability. Opening this screen does not call or test addons.
+
+## Reading charts
+
+Tap or drag across a live chart to inspect the nearest received reading and its time. **Latest** resumes following the newest reading. Gaps mark interrupted monitoring. On recorded charts, drag to inspect a bucket. You can also focus the slider and use the arrow keys. A missing bucket means the server returned no reading for that interval.
+
+## Log filters
+
+Use **Warn & up** for warnings, errors and fatal events, or **Error & up** for errors and fatal events. The module picker lists modules seen this visit, so the choices depend on your instance. Select **All levels** and **All modules** to remove those restrictions. Search text stays in place.
+
+Use **Filters** for multiple levels, multiple modules or regular expressions. On short landscape screens the quick pickers give way to the log list and **Filters** remains available. Filters also apply to downloads.
 
 ## Preferences and refresh
 

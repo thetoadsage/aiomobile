@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useVisitState } from '../hooks/useVisit';
+import { useEffect } from 'react';
 import type { MediaSummary, MediaLive, MediaPage, ProbeAttempt, MediaFile } from '../api/monitoringTypes';
 import { useData } from '../hooks/useData';
 import type { Settings } from '../lib/settings';
@@ -8,12 +9,12 @@ import { Pagination } from '../components/Pagination';
 import { MediaCoverage } from '../components/MediaCoverage';
 import { trackDetails } from '../lib/media';
 export function MediaInfo({ settings, loginUrl }: { settings:Settings;loginUrl:string }) {
-  const [tab,setTab]=useState<'probes'|'files'>('probes');
-  const [search,setSearch]=useState('');
-  const [query,setQuery]=useState('');
-  const [outcome,setOutcome]=useState('');
-  const [offset,setOffset]=useState(0);
-  useEffect(()=>{const timer=setTimeout(()=>{setQuery(search.trim());setOffset(0);},500);return()=>clearTimeout(timer);},[search]);
+  const [tab,setTab]=useVisitState<'probes'|'files'>('mediainfo.tab','probes');
+  const [search,setSearch]=useVisitState('mediainfo.search','');
+  const [query,setQuery]=useVisitState('mediainfo.query','');
+  const [outcome,setOutcome]=useVisitState('mediainfo.outcome','');
+  const [offset,setOffset]=useVisitState('mediainfo.offset',0);
+  useEffect(()=>{if(search.trim()===query)return;const timer=setTimeout(()=>{setQuery(search.trim());setOffset(0);},500);return()=>clearTimeout(timer);},[search,query,setQuery,setOffset]);
   const summary=useData<MediaSummary>(settings.baseUrl,'/media-info',settings.historySeconds,true,false,1,true);
   const supported=!!summary.data && ![401,403,404].includes(summary.error?.status ?? 0);
   const live=useData<MediaLive>(settings.baseUrl,'/media-info/live',settings.pollingSeconds,supported,true,1);

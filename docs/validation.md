@@ -4,6 +4,13 @@
 
 Install the prerequisites with `npx playwright install chrome webkit` and run `npm run test:e2e`. Playwright 1.64.1 uses stable Google Chrome (`channel: 'chrome'`) with `chromiumSandbox: true` for the Chromium project. Keep Chrome updated. If the host blocks browser startup, report the restriction and use a permitted test environment. Keep the browser sandbox enabled.
 
+## Mobile navigation and monitoring — 2026-12-16
+
+- Lint, TypeScript, 92 unit tests and the production build passed locally for `03719f73411a3626`.
+- Full browser suites passed in isolated copies matching the checkout. Stable Chrome passed 129 tests and WebKit passed 128. WebKit skips the duplicate review screenshot case by design.
+- New cases cover returning to the same scroll position and filters, opening relevant screens from Overview, filtering Logs from a warning, inspecting chart values by drag or keyboard, and showing small transfers temporarily. WebKit checks at 320 and 390 pixels included a 44-pixel minimum height for quick log filters.
+- Automated checks used fixture data. After deployment, all ten files and the app root matched the tested build over HTTPS. The operator reported no issues during phone testing on December 17.
+
 ## Monitoring reliability and performance — 2026-12-16
 
 - Lint, TypeScript, 91 unit tests and the production build passed. Build `a3b028544a5cb2ff` matched the deployed files over HTTPS.

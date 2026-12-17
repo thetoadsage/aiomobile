@@ -10,10 +10,11 @@ export function LiveActivity({ streams, usenet, showAllTransfers = false }: { sh
   const status = live ? 'Live' : current ? 'Periodic updates' : feeds.some(feed => feed.error) ? 'Updates unavailable' : feeds.some(feed => feed.data) ? 'Last snapshot' : 'Connecting';
   const delivery = speed(streams.data?.summary.totalBytesPerSec).split(' ');
   const download = speed(usenet.data?.live.currentBytesPerSec).split(' ');
+  const sessions = streams.data && visibleTransfers(streams.data.streams, showAllTransfers).length;
   const readings = [
-    { label: 'Active streams', value: count(streams.data ? visibleTransfers(streams.data.streams, showAllTransfers).length : undefined), unit: 'sessions' },
-    { label: 'To clients', value: delivery[0], unit: delivery[1] ?? '—' },
-    { label: 'From Usenet', value: download[0], unit: download[1] ?? '—' },
+    { href:'#streams', label: 'Active streams', value: count(sessions), unit: sessions===1 ? 'session' : 'sessions' },
+    { href:'#history', label: 'To clients', value: delivery[0], unit: delivery[1] ?? '—' },
+    { href:'#usenet', label: 'From Usenet', value: download[0], unit: download[1] ?? '—' },
   ];
   return <section className="card overview-summary" aria-labelledby="live-activity-heading">
     <div className="summary-heading">
@@ -22,7 +23,7 @@ export function LiveActivity({ streams, usenet, showAllTransfers = false }: { sh
     </div>
     <dl className="summary-grid">
       {readings.map(reading => <div className="summary-reading" key={reading.label}>
-        <dt>{reading.label}</dt>
+        <dt><a href={reading.href} data-return={reading.href}>{reading.label}</a></dt>
         <dd><strong>{reading.value}</strong><small>{reading.unit}</small></dd>
       </div>)}
     </dl>

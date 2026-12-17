@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useVisitState } from '../hooks/useVisit';
 import type { UsenetStatsOverview, UsenetWindow } from '../api/types';
 import type { Resource } from '../hooks/useData';
 import { bytes, count, date, speed } from '../lib/format';
@@ -7,7 +7,7 @@ import { RecordedChart } from './RecordedChart';
 import { Facts, Section, Status } from './UI';
 import { UsenetWindowPicker } from './UsenetWindowPicker';
 export function UsenetHistory({ stats, window, change, loginUrl }: { stats: Resource<UsenetStatsOverview>; window: UsenetWindow; change: (window: UsenetWindow) => void; loginUrl: string }) {
-  const [metric,setMetric] = useState<'bytes' | 'articles' | 'errors'>('bytes');
+  const [metric,setMetric] = useVisitState<'bytes' | 'articles' | 'errors'>('usenethistory.metric','bytes');
   const data = stats.data;
   const labels = {bytes:'Data fetched',articles:'Articles fetched',errors:'Fetch errors'};
   const errorBuckets = data?.throughput.filter(point => point.errors > 0).slice().sort((a,b) => b.bucketMs - a.bucketMs) ?? [];

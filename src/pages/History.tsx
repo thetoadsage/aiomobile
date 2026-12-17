@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useVisitState } from '../hooks/useVisit';
 import type { BandwidthOverview, BandwidthWindow } from '../api/types';
 import { useData } from '../hooks/useData';
 import type { Settings } from '../lib/settings';
@@ -11,8 +11,8 @@ import { BandwidthActivity } from '../components/BandwidthActivity';
 const seriesKey = (row: BandwidthOverview['seriesByUser'][number]) => JSON.stringify([row.username,row.aggregated === true]);
 const seriesLabel = (row: BandwidthOverview['seriesByUser'][number]) => row.aggregated ? 'Other users (combined)' : row.username || 'Unidentified streams';
 export function History({ settings, loginUrl }: { settings:Settings; loginUrl:string }) {
-  const [bandwidthWindow,setWindow] = useState<BandwidthWindow>('24h');
-  const [selectedUser,setSelectedUser] = useState('');
+  const [bandwidthWindow,setWindow] = useVisitState<BandwidthWindow>('history.bandwidthWindow','24h');
+  const [selectedUser,setSelectedUser] = useVisitState('history.selectedUser','');
   const bandwidth=useData<BandwidthOverview>(settings.baseUrl,`/streams/bandwidth?window=${bandwidthWindow}`,settings.historySeconds,true,false,1);
 
   const data=bandwidth.data;

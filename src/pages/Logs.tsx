@@ -1,3 +1,4 @@
+import { useVisitState } from '../hooks/useVisit';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LogQuery } from '../api/logTypes';
 import { ApiError } from '../api/client';
@@ -9,14 +10,13 @@ import type { Settings } from '../lib/settings';
 import { useLogs } from '../hooks/useLogs';
 const EMPTY_FILTERS:LogQuery={levels:[],modules:[],regex:false};
 export function Logs({settings,loginUrl,reportConnection}:{settings:Settings;loginUrl:string;reportConnection:(mode:string)=>void}) {
-  const [filters,setFilters]=useState<LogQuery>(EMPTY_FILTERS);
-  const [search,setSearch]=useState('');
+  const [filters,setFilters]=useVisitState<LogQuery>('logs.filters',EMPTY_FILTERS);
+  const [search,setSearch]=useVisitState('logs.search','');
   const [sheet,setSheet]=useState(false);
-  const [modules,setModules]=useState<string[]>([]);
+  const [modules,setModules]=useVisitState<string[]>('logs.modules',[]);
   const layout=useRef<HTMLDivElement>(null);
-  const discoverModules=useCallback((names:string[])=>setModules(previous=>[...new Set([...previous,...names])].sort().slice(0,100)),[]);
-  useEffect(()=>setModules([]),[settings.baseUrl]);
-  useEffect(()=>{const timer=setTimeout(()=>setFilters(f=>({...f,q:search.trim()})),350);return()=>clearTimeout(timer);},[search]);
+  const discoverModules=useCallback((names:string[])=>setModules(previous=>[...new Set([...previous,...names])].sort().slice(0,100)),[setModules]);
+  useEffect(()=>{const timer=setTimeout(()=>setFilters(f=>({...f,q:search.trim()})),350);return()=>clearTimeout(timer);},[search,setFilters]);
   useEffect(()=>{
     const viewport=window.visualViewport;
     const resize=()=>{
@@ -33,8 +33,33 @@ export function Logs({settings,loginUrl,reportConnection}:{settings:Settings;log
   const key=logQuery(filters);
   let invalid=false;try{if(filters.regex && filters.q)new RegExp(filters.q,'i');}catch{invalid=true;}
   useEffect(()=>{ if(invalid) reportConnection('Invalid filter'); },[invalid,reportConnection]);
+  const levels = [...(filters.levels ?? [])].sort().join(',');
+  const severity = !levels ? 'all' : levels==='error,fatal' ? 'errors' : levels==='error,fatal,warn' ? 'warnings' : 'custom';
+  const selectedModules = filters.modules ?? [];
+  const choices = [...new Set([...modules,...selectedModules])].sort();
   const filterCount=(filters.levels?.length || 0)+(filters.modules?.length || 0);
-  return <div ref={layout} className="logs-layout"><div className="logs-toolbar"><div className="logs-heading"><div><h1>Logs</h1></div><button className="log-filter-button" aria-label={`Log filters${filterCount ? ` (${filterCount})` : ''}`} onClick={()=>setSheet(true)}><Icon name="filter" size={18}/>Filters{filterCount>0 && <span>{filterCount}</span>}</button></div><label className="log-search"><span className="sr-only">Search logs</span><input type="search" value={search} placeholder="Search messages or metadata" onChange={e=>setSearch(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/></label></div>{invalid ? <div role="alert" className="notice error">Invalid regular expression. Edit your search or turn off regex.</div> : <LogSession key={`${settings.baseUrl}|${key}`} settings={settings} query={key} filters={filters} loginUrl={loginUrl} discoverModules={discoverModules} reportConnection={reportConnection}/>}{sheet && <FilterSheet filters={filters} modules={modules} apply={value=>{setFilters({...value,q:search.trim()});setSheet(false);}} close={()=>setSheet(false)}/>}</div>;
+  return <div ref={layout} className="logs-layout"><div className="logs-toolbar"><div className="logs-heading"><div><h1>Logs</h1></div><button className="log-filter-button" aria-label={`Log filters${filterCount ? ` (${filterCount})` : ''}`} onClick={()=>setSheet(true)}><Icon name="filter" size={18}/>Filters{filterCount>0 && <span>{filterCount}</span>}</button></div><label className="log-search"><span className="sr-only">Search logs</span><input type="search" value={search} placeholder="Search messages or metadata" onChange={e=>setSearch(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/></label>
+    <div className="quick-logs" role="group" aria-label="Quick log filters">
+      <select aria-label="Quick severity" value={severity} onChange={event=>{
+        const level=event.target.value;
+        setFilters(previous=>({...previous,levels:level==='errors' ? ['error','fatal'] : level==='warnings' ? ['warn','error','fatal'] : []}));
+      }}>
+        <option value="all">All levels</option>
+        <option value="warnings">Warn &amp; up</option>
+        <option value="errors">Error &amp; up</option>
+        {severity==='custom' && <option value="custom" disabled>{filters.levels?.join(', ')}</option>}
+      </select>
+      <select aria-label="Quick module" value={selectedModules.length>1 ? 'multiple' : selectedModules.length ? String(choices.indexOf(selectedModules[0])) : 'all'}
+        onChange={event=>{
+          const name=choices[Number(event.target.value)];
+          setFilters(previous=>({...previous,modules:name ? [name] : []}));
+        }}>
+        <option value="all">All modules</option>
+        {selectedModules.length>1 && <option value="multiple" disabled>{selectedModules.length} modules</option>}
+        {choices.map((name,index)=><option key={name} value={index}>{name}</option>)}
+      </select>
+    </div>
+    </div>{invalid ? <div role="alert" className="notice error">Invalid regular expression. Edit your search or turn off regex.</div> : <LogSession key={`${settings.baseUrl}|${key}`} settings={settings} query={key} filters={filters} loginUrl={loginUrl} discoverModules={discoverModules} reportConnection={reportConnection}/>}{sheet && <FilterSheet filters={filters} modules={modules} apply={value=>{setFilters({...value,q:search.trim()});setSheet(false);}} close={()=>setSheet(false)}/>}</div>;
 }
 function FilterSheet({filters,modules,apply,close}:{filters:LogQuery;modules:string[];apply:(value:LogQuery)=>void;close:()=>void}) {
   const [draft,setDraft]=useState(filters);

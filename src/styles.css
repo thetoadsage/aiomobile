@@ -789,3 +789,45 @@ html:has(.standalone-app), body:has(.standalone-app) { overflow: hidden; overscr
 .standalone-app .topbar, .standalone-app .bottom-nav { position: static; }
 .standalone-app .app-scroll { display: block; overflow: auto; overscroll-behavior-y: contain; scroll-padding-block: 8px; }
 .standalone-app .main { padding-bottom: 16px; }
+
+/* Keep touch targets on the reading, including the value and unit. */
+.summary-reading { position: relative; }
+.summary-reading dt a { color: var(--blue); text-decoration: underline; text-decoration-color: color-mix(in srgb,currentColor 50%,transparent); text-underline-offset: 3px; }
+.summary-reading dt a::after { content: ''; position: absolute; inset: -4px; border-radius: 6px; }
+.summary-reading dt a:focus-visible::after { outline: 2px solid var(--blue); }
+.summary-reading dt a:hover { color: var(--text); text-decoration: underline; }
+.attention-panel > summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; row-gap: 3px; }
+.attention-panel > summary .attention-summary { grid-column: 1 / -1; font-weight: 400; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.transfer-toggle { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.transfer-toggle button { min-height: 44px; flex-shrink: 0; }
+.chart svg, .recorded-chart svg { touch-action: pan-y pinch-zoom; cursor: crosshair; }
+.chart-inspection { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chart-inspection > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; }
+.sample-control span { flex-shrink: 0; }
+.sample-value { color: var(--text); }
+.chart-inspection input[type=range] { min-width: 0; accent-color: var(--blue); margin: 0; padding: 0; height: 44px; min-height: 44px; border: none; box-shadow: none; background: transparent; }
+.chart-inspection button { min-height: 44px; }
+.quick-logs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* WebKit's native compact picker can ignore min-height. Keep its select
+   semantics with a full touch target and a theme-aware chevron. */
+.quick-logs select {
+  appearance: none;
+  margin: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 7px 27px 7px 10px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 45%, currentColor 45% 68%, transparent 68%),
+                    linear-gradient(-45deg, transparent 45%, currentColor 45% 68%, transparent 68%);
+  background-size: 6px 6px;
+  background-position: right 15px center, right 10px center;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) { .quick-logs select { appearance: auto; background-image: none; } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .quick-logs { display: none; }
+}
+@media (min-width: 960px) {
+  .logs-toolbar { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(260px, 36%); align-items: center; }
+}
