@@ -89,7 +89,12 @@ export function useLogs(base: string, query: string, pollingSeconds: number) {
     };
     actions.current={
       fail,
-      refresh:()=>{if(!suspended){nextPoll=Date.now()+interval;void snapshot();}},
+      refresh:()=>{
+        // A deliberate refresh can retry after the user signs in again.
+        suspended=false;
+        nextPoll=Date.now()+interval;
+        void snapshot();
+      },
       toggle:()=>{isPaused=!isPaused;setPaused(isPaused);if(!isPaused)publish();},
       clear:async()=>{
         epoch++;controller?.abort();busy=false;

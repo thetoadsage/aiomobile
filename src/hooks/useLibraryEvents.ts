@@ -5,18 +5,24 @@ export function useLibraryEvents(base: string, enabled: boolean, refreshList: ()
   useEffect(() => {
     if (!enabled) return;
     let source: EventSource | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let listTimer: ReturnType<typeof setTimeout> | undefined;
+    let countsTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
-      timer ??= setTimeout(() => {
-        timer = undefined;
+      listTimer ??= setTimeout(() => {
+        listTimer = undefined;
         refreshList();
-        refreshCounts();
       },1000);
+      // A count refresh fans out to five requests. Bound it during imports.
+      countsTimer ??= setTimeout(() => {
+        countsTimer = undefined;
+        refreshCounts();
+      },5000);
     };
     const reconnect = () => {
       source?.close();
-      clearTimeout(timer);
-      timer = undefined;
+      clearTimeout(listTimer);
+      clearTimeout(countsTimer);
+      listTimer = countsTimer = undefined;
       if (document.hidden || !navigator.onLine) return;
       source = new EventSource(endpoint(base,'/engine/library/stream'),{withCredentials:true});
       let opened = false;
@@ -38,7 +44,8 @@ export function useLibraryEvents(base: string, enabled: boolean, refreshList: ()
     window.addEventListener('offline',reconnect);
     return () => {
       source?.close();
-      clearTimeout(timer);
+      clearTimeout(listTimer);
+      clearTimeout(countsTimer);
       document.removeEventListener('visibilitychange',reconnect);
       window.removeEventListener('online',reconnect);
       window.removeEventListener('offline',reconnect);

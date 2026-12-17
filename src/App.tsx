@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import type { BandwidthOverview, LiveStats, LiveStreams, UsenetStatsOverview, UsenetWindow } from './api/types';
 import { applyTheme } from './lib/themes';
 import { diagnose } from './lib/diagnostics';
+import { ConnectionContext, useConnection } from './hooks/useConnection';
 import { useData } from './hooks/useData';
 import { useStreamPositions } from './hooks/useStreamPositions';
 import { loadSettings, type Settings as Preferences } from './lib/settings';
@@ -45,13 +46,12 @@ export default function App() {
     return () => media.removeEventListener('change', sync);
   }, [settings.theme]);
   const [offline,setOffline]=useState(!navigator.onLine);
-  const [connection,setConnection]=useState('Connecting');
+  const {report,label:connection}=useConnection(page);
   const [logConnection,setLogConnection]=useState('Connecting');
   const reportLogs=useCallback((value:string)=>setLogConnection(value),[]);
   const [pull,setPull]=useState(0);
   const [update,setUpdate]=useState<ServiceWorkerRegistration>();
   const touchStart=useRef<number | null>(null);
-  const reportConnection=useCallback((value:string)=>setConnection(value),[]);
   const instanceOrigin=settings.baseUrl ? new URL(settings.baseUrl).origin : location.origin;
   const loginUrl=`${instanceOrigin}/login?next=${encodeURIComponent(instanceOrigin===location.origin ? '/mobile/' : '/dashboard')}`;
   useEffect(()=> { const onHash=()=>{const next=route();if(next.startsWith('stream/') || next.startsWith('provider/') || next.startsWith('indexers/'))backRoute.current={page:next,target:currentRoute.current};currentRoute.current=next;setPage(next);};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash); },[]);
@@ -91,8 +91,8 @@ export default function App() {
   const live=shownConnection==='Live' && !offline;
   return <div className={`app ${standalone ? 'standalone-app' : ''} ${page==='logs' ? 'logs-page' : ''} ${settings.compact ? 'compact' : ''} ${settings.reducedMotion ? 'reduced-motion' : ''}`}><a className="skip-link" href="#main" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to content</a><header className="topbar"><div className="topbar-inner">{secondary ? <button className="icon-button" aria-label="Back" onClick={()=>go(backRoute.current?.page===page ? backRoute.current.target : page.startsWith('stream/') ? 'streams' : page.startsWith('provider/') ? 'usenet' : page.startsWith('indexers/') ? 'indexers' : 'more')}><Icon name="back"/></button> : <a className="brand" href="#overview"><BrandMark/><span>AIO<span className="brand-light">Mobile</span></span></a>}<div className={`connection ${live ? 'connected' : ''}`} role="status"><i/>{offline ? 'Offline' : shownConnection}</div><button className="icon-button refresh-button" aria-label="Refresh dashboard" onClick={page==='history' ? ()=>window.dispatchEvent(new Event('aiomobile:refresh')) : refresh}><Icon name="refresh" size={20}/></button></div></header><div className="app-scroll" ref={scrollArea}><main id="main" tabIndex={-1} className="main" onTouchStart={e=>{touchStart.current=page!=='logs' && (standalone ? scrollArea.current?.scrollTop ?? 0 : window.scrollY)<=0 ? e.touches[0].clientY : null;}} onTouchMove={e=>{if(touchStart.current !== null) setPull(Math.min(100,Math.max(0,e.touches[0].clientY-touchStart.current)));}} onTouchEnd={()=>{if(pull>75){if(page==='history')window.dispatchEvent(new Event('aiomobile:refresh'));else refresh();}setPull(0);touchStart.current=null;}} onTouchCancel={()=>{setPull(0);touchStart.current=null;}}>
     {pull>20 && <div className="pull-indicator">{pull>75 ? 'Release to refresh' : 'Pull to refresh'}</div>}{offline && <div className="notice" role="status">You’re offline. Previously received data may be outdated.</div>}{update && <div className="notice">A new version of AIOMobile is available.<button onClick={()=>{diagnose('Service worker update requested','App');window.dispatchEvent(new Event('aiomobile:update'));update.waiting?.postMessage({type:'SKIP_WAITING'});}}>Update</button></div>}
-    <div className={`page page-${page.split('/')[0]}`}>
-      <LivePages page={page} settings={settings} id={id} loginUrl={loginUrl} reportConnection={reportConnection} save={setSettings}/>
+    <ConnectionContext.Provider value={report}><div className={`page page-${page.split('/')[0]}`}>
+      <LivePages alertProvider={page.startsWith('provider/') && backRoute.current?.target==='overview'} page={page} settings={settings} id={id} loginUrl={loginUrl} save={setSettings}/>
       {page==='logs' && <Logs settings={settings} loginUrl={loginUrl} reportConnection={reportLogs}/>}
       {page==='library' && <Library key={settings.baseUrl} settings={settings} loginUrl={loginUrl}/>}
       {page==='media-info' && <MediaInfo settings={settings} loginUrl={loginUrl}/>}
@@ -102,7 +102,7 @@ export default function App() {
       {(page==='indexers' || page.startsWith('indexers/')) && <IndexerPage key={page} settings={settings} loginUrl={loginUrl} selected={page.startsWith('indexers/') ? id : undefined}/>}
       {page==='settings' && <Settings settings={settings} save={setSettings}/>}
       {page==='more' && <><div className="intro"><h1>More</h1><p>A few useful things, close at hand.</p></div><div className="card menu">{[{title:'History & Bandwidth',description:'Bandwidth trends and usage totals',icon:'history' as const,page:'history'},{title:'Indexers',description:'Grab outcomes and import health',icon:'indexers' as const,page:'indexers'},{title:'Addon health',description:'Requests, errors, and search latency',icon:'activity' as const,page:'addons'},{title:'Background tasks',description:'Failures, running work, and scheduled runs',icon:'history' as const,page:'background-tasks'},{title:'Usenet Library',description:'Release availability, files, and rechecks',icon:'library' as const,page:'library'},{title:'Media Info',description:'Probe activity and stored tracks',icon:'media' as const,page:'media-info'},{title:'Settings',description:'Connection, charts, and preferences',icon:'settings' as const,page:'settings'}].map(item=><button key={item.page} onClick={()=>go(item.page)}><span className="menu-icon"><Icon name={item.icon}/></span><span><strong>{item.title}</strong><small>{item.description}</small></span><Icon name="arrow" size={18}/></button>)}</div><div className="card about"><span className="app-icon">A</span><h2>AIOMobile</h2><p>Your instance. In your pocket.</p><small>v0.1.0 · Built for AIOStreams</small><a href={loginUrl} className="text-button">Open AIOStreams sign-in →</a></div></>}
-    </div><footer className="page-footer">AIOMobile <span>·</span> {settings.baseUrl ? new URL(settings.baseUrl).host : 'Same-origin connection'}</footer></main></div><nav className="bottom-nav" aria-label="Main navigation"><div>{navigation.map(item=><a href={`#${item.id}`} key={item.id} aria-current={activeTab===item.id ? 'page' : undefined}><Icon name={item.icon}/><span>{item.label}</span></a>)}</div></nav></div>;
+    </div></ConnectionContext.Provider><footer className="page-footer">AIOMobile <span>·</span> {settings.baseUrl ? new URL(settings.baseUrl).host : 'Same-origin connection'}</footer></main></div><nav className="bottom-nav" aria-label="Main navigation"><div>{navigation.map(item=><a href={`#${item.id}`} key={item.id} aria-current={activeTab===item.id ? 'page' : undefined}><Icon name={item.icon}/><span>{item.label}</span></a>)}</div></nav></div>;
 }
 
 const StreamPage=memo(Streams);
@@ -113,24 +113,24 @@ const openStream=(id:string)=>go(`stream/${encodeURIComponent(id)}`);
 const openProvider=(id:string)=>go(`provider/${encodeURIComponent(id)}`);
 const showStreams=()=>go('streams');
 // SSE frames stay below the shell; only connection mode changes reach App.
-function LivePages({page,settings,id,loginUrl,reportConnection,save}:{page:string;settings:Preferences;id:string;loginUrl:string;reportConnection:(value:string)=>void;save:(value:Preferences)=>void}) {
+function LivePages({alertProvider,page,settings,id,loginUrl,save}:{alertProvider:boolean;page:string;settings:Preferences;id:string;loginUrl:string;save:(value:Preferences)=>void}) {
   const [usenetWindow,setUsenetWindow]=useState<UsenetWindow>('24h');
+  const [alertWindow,setAlertWindow]=useState<UsenetWindow>('24h');
+  useEffect(()=>{if(!alertProvider)setAlertWindow('24h');},[alertProvider]);
+  const selectedWindow = alertProvider ? alertWindow : usenetWindow;
   const streams=useData<LiveStreams>(settings.baseUrl,'/streams/live',settings.pollingSeconds,true,true,settings.chartPoints);
   const positions=useStreamPositions(settings.baseUrl, streams.data);
   const usenet=useData<LiveStats>(settings.baseUrl,'/usenet/live',settings.pollingSeconds,true,true,settings.chartPoints);
-  const bandwidth=useData<BandwidthOverview>(settings.baseUrl,'/streams/bandwidth?window=30d',settings.historySeconds,page==='overview');
-  const stats=useData<UsenetStatsOverview>(settings.baseUrl,`/usenet/stats?window=${page==='overview' ? '24h' : usenetWindow}`, settings.historySeconds,page==='overview' || page==='usenet' || page.startsWith('provider/'),false,1);
-  const system=useData<SystemMetrics>(settings.baseUrl,'/system',settings.pollingSeconds,page==='overview',true,1);
-  const warnings=useData<LogSnapshot>(settings.baseUrl,'/logs?order=desc&limit=5&level=error,warn,fatal',settings.historySeconds,page==='overview',false,1);
-  useEffect(()=>{
-    const modes=[streams.mode,usenet.mode];
-    reportConnection(modes.every(m=>m==='live') ? 'Live' : modes.includes('disconnected') ? 'Reconnecting' : modes.includes('polling') ? 'REST fallback' : 'Connecting');
-  },[streams.mode,usenet.mode,reportConnection]);
+  const visible = (id: string) => page==='overview' && settings.overview.some(section => section.id===id && section.visible);
+  const bandwidth=useData<BandwidthOverview>(settings.baseUrl,'/streams/bandwidth?window=30d',settings.historySeconds,visible('bandwidth'));
+  const stats=useData<UsenetStatsOverview>(settings.baseUrl,`/usenet/stats?window=${page==='overview' ? '24h' : selectedWindow}`, settings.historySeconds,page==='overview' || page==='usenet' || page.startsWith('provider/'),false,1);
+  const system=useData<SystemMetrics>(settings.baseUrl,'/system',settings.pollingSeconds,visible('system'),true,1);
+  const warnings=useData<LogSnapshot>(settings.baseUrl,'/logs?order=desc&limit=5&level=error,warn,fatal',settings.historySeconds,visible('warnings'),false,1);
   if(page==='overview')return <Overview positions={positions} system={system} warnings={warnings} streams={streams} usenet={usenet} bandwidth={bandwidth} loginUrl={loginUrl} open={openStream} navigate={showStreams} stats={stats} settings={settings} save={save}/>;
   if(page==='streams')return <StreamPage positions={positions} resource={streams} loginUrl={loginUrl} open={openStream} settings={settings}/>;
   if(page.startsWith('stream/'))return <StreamDetailPage positions={positions} key={id} id={id} resource={streams} base={settings.baseUrl} loginUrl={loginUrl}/>;
   if(page==='usenet')return <UsenetPage settings={settings} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl} open={openProvider}/>;
-  if(page.startsWith('provider/'))return <ProviderPage key={id} id={id} resource={usenet} stats={stats} window={usenetWindow} changeWindow={setUsenetWindow} loginUrl={loginUrl}/>;
+  if(page.startsWith('provider/'))return <ProviderPage key={id} id={id} resource={usenet} stats={stats} window={selectedWindow} changeWindow={alertProvider ? setAlertWindow : setUsenetWindow} loginUrl={loginUrl}/>;
   return null;
 }
 function IndexerPage({settings,loginUrl,selected}:{settings:Preferences;loginUrl:string;selected?:string}) {

@@ -6,12 +6,15 @@ test('attention links open the affected provider and indexer, with a route back'
   await page.route('**/live/stream', route => route.abort());
   await page.route('**/usenet/live', route => route.fulfill({json:{success:true,data:{...liveUsenet,pool:{...liveUsenet.pool,providers:[{...liveUsenet.pool.providers[0],tripped:true}]}}}}));
   await page.route('**/usenet/stats?*', route => route.fulfill({json:{success:true,data:{...stats,indexers:[stats.indexers[0],{...stats.indexers[0],indexer:'Other indexer',failed:0}]}}}));
-  await page.goto('/mobile/#overview');
+  await page.goto('/mobile/#usenet');
+  await page.getByRole('button',{name:'7D',exact:true}).click();
+  await page.getByRole('link',{name:'Overview',exact:true}).click();
   const attention=page.locator('.attention-panel');
   await expect(attention.locator('summary')).toContainText('2 sources');
   await attention.locator('summary').click();
   await attention.getByRole('link',{name:/Primary provider/}).click();
   await expect(page).toHaveURL(/#provider\/p1$/);
+  await expect(page.getByRole('button',{name:'24H',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await expect(page.locator('h1')).toHaveText('Overview');
   await attention.locator('summary').click();

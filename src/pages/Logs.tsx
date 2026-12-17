@@ -32,6 +32,7 @@ export function Logs({settings,loginUrl,reportConnection}:{settings:Settings;log
   },[]);
   const key=logQuery(filters);
   let invalid=false;try{if(filters.regex && filters.q)new RegExp(filters.q,'i');}catch{invalid=true;}
+  useEffect(()=>{ if(invalid) reportConnection('Invalid filter'); },[invalid,reportConnection]);
   const filterCount=(filters.levels?.length || 0)+(filters.modules?.length || 0);
   return <div ref={layout} className="logs-layout"><div className="logs-toolbar"><div className="logs-heading"><div><h1>Logs</h1></div><button className="log-filter-button" aria-label={`Log filters${filterCount ? ` (${filterCount})` : ''}`} onClick={()=>setSheet(true)}><Icon name="filter" size={18}/>Filters{filterCount>0 && <span>{filterCount}</span>}</button></div><label className="log-search"><span className="sr-only">Search logs</span><input type="search" value={search} placeholder="Search messages or metadata" onChange={e=>setSearch(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false}/></label></div>{invalid ? <div role="alert" className="notice error">Invalid regular expression. Edit your search or turn off regex.</div> : <LogSession key={`${settings.baseUrl}|${key}`} settings={settings} query={key} filters={filters} loginUrl={loginUrl} discoverModules={discoverModules} reportConnection={reportConnection}/>}{sheet && <FilterSheet filters={filters} modules={modules} apply={value=>{setFilters({...value,q:search.trim()});setSheet(false);}} close={()=>setSheet(false)}/>}</div>;
 }
@@ -42,7 +43,7 @@ function FilterSheet({filters,modules,apply,close}:{filters:LogQuery;modules:str
 }
 function LogSession({settings,query,filters,loginUrl,discoverModules,reportConnection}:{settings:Settings;query:string;filters:LogQuery;loginUrl:string;discoverModules:(value:string[])=>void;reportConnection:(mode:string)=>void}) {
   const resource=useLogs(settings.baseUrl,query,settings.pollingSeconds);
-  useEffect(()=>reportConnection(resource.mode),[resource.mode,reportConnection]);
+
   const [menu,setMenu]=useState(false);
   const [confirm,setConfirm]=useState(false);
   const [pending,setPending]=useState(false);
@@ -55,6 +56,11 @@ function LogSession({settings,query,filters,loginUrl,discoverModules,reportConne
   const anchor=useRef<{seq:string;offset:number} | undefined>(undefined);
   const lastSeen=useRef(0);
   const exporter=useRef<AbortController | undefined>(undefined);
+  const connection = resource.error?.status===401 ? 'Sign in required'
+    : resource.error?.status===403 ? 'Access denied'
+    : resource.error ? (resource.rows.length ? 'Stale' : 'Unavailable')
+    : resource.mode==='Offline' ? 'Offline' : resource.fallback ? 'Periodic' : resource.mode;
+  useEffect(()=>reportConnection(connection),[connection,reportConnection]);
   const isAuth=[resource.error,actionError].some(error=>error && [401,403].includes(error.status));
   useEffect(()=>()=>exporter.current?.abort(),[]);
   useEffect(()=>{const names=[...new Set(resource.rows.flatMap(row=>row.module ? [row.module] : []))].sort();if(names.length)discoverModules(names);},[resource.rows,discoverModules]);
@@ -107,8 +113,8 @@ function LogSession({settings,query,filters,loginUrl,discoverModules,reportConne
     finally{setPending(false);}
   };
   const error=resource.error || actionError;
-  return <><div className="log-controls"><div className={`connection ${resource.mode==='Live' ? 'connected' : ''}`} role="status"><i/>{resource.mode}{resource.paused && <span className="log-paused">· Paused</span>}</div><button onClick={pause} disabled={isAuth} aria-pressed={resource.paused}>{resource.paused ? 'Resume' : 'Pause'}</button><button className="icon-button" aria-label="Log actions" onClick={()=>setMenu(true)}><Icon name="more" size={20}/></button></div>
-    {error && <div className="notice error" role="alert"><div><strong>{isAuth ? 'Authentication expired' : 'Log updates unavailable'}</strong><p>{error.message}</p></div>{isAuth ? <a className="button" href={loginUrl}>Sign in</a> : <button onClick={()=>{setActionError(undefined);resource.refresh();}}>Retry</button>}</div>}
+  return <><div className="log-controls"><div className={`connection ${connection==='Live' ? 'connected' : ''}`} role="status"><i/>{connection}{resource.paused && <span className="log-paused">· Paused</span>}</div><button onClick={pause} disabled={isAuth} aria-pressed={resource.paused}>{resource.paused ? 'Resume' : 'Pause'}</button><button className="icon-button" aria-label="Log actions" onClick={()=>setMenu(true)}><Icon name="more" size={20}/></button></div>
+    {error && <div className="notice error" role="alert"><div><strong>{error.status===403 ? 'Access denied' : isAuth ? 'Authentication expired' : 'Log updates unavailable'}</strong><p>{error.message}</p></div>{isAuth ? <a className="button" href={loginUrl}>Sign in</a> : <button onClick={()=>{setActionError(undefined);resource.refresh();}}>Retry</button>}</div>}
     {resource.fallback && !error && <div className="log-fallback" role="status">REST fallback · live connection reconnecting</div>}
     <div className="log-list-wrap"><div ref={scroller} className="log-list card" role="region" aria-label="Log entries" tabIndex={0} onScroll={scrolled}>
       {resource.loading ? <div className="log-empty" role="status"><span className="spinner"/>Loading recent logs…</div> : !resource.rows.length ? <div className="log-empty"><Icon name="logs" size={26}/><strong>{filters.q || filters.levels?.length || filters.modules?.length ? 'No matching logs' : 'No retained logs'}</strong><p>{resource.paused ? 'Resume to show received entries.' : 'New matching entries will appear here.'}</p></div> : resource.rows.map(row=><LogRow key={row.seq} row={row} announce={setAnnouncement}/>)}</div>

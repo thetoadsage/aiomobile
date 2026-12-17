@@ -44,9 +44,16 @@ export function Library({ settings, loginUrl }: { settings:Settings; loginUrl:st
   if (filter.q) params.set('q',filter.q);
   if (status) params.set('statuses',status);
   const resource = useData<LibrarySnapshot>(settings.baseUrl,`/library?${params}`,settings.historySeconds,true,false,1,true,load);
+  const total = resource.data?.total;
+  useEffect(() => {
+    if (total !== undefined && offset > 0 && offset >= total) {
+      setOffset(Math.max(0, Math.floor((total - 1) / 20) * 20));
+    }
+  },[offset,total]);
   const counts = useData(settings.baseUrl,`/library/counts?source=${engine ? 'engine' : 'legacy'}`,Math.max(120,settings.historySeconds),engine !== undefined,false,1,true,loadLibraryCounts);
   const authError = [401,403].includes(resource.error?.status ?? 0);
-  useLibraryEvents(settings.baseUrl,engine === true && !authError,resource.refresh,counts.refresh);
+  const countsAuthError = [401,403].includes(counts.error?.status ?? 0);
+  useLibraryEvents(settings.baseUrl,engine === true && !authError && !countsAuthError,resource.refresh,counts.refresh);
 
   return <>
     <div className="intro"><h1>Usenet library</h1><p>Imported releases, file availability, and rechecks.</p></div>

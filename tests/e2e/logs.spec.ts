@@ -113,7 +113,13 @@ for(const status of [401,403])test(`auth ${status} closes SSE and suspends log r
   await page.route('**/dashboard/logs?*',async route=>{calls++;if(expired)await route.fulfill({status,json:{success:false}});else await route.continue();});
   await page.goto('/mobile/#logs');await expect(rows(page)).toHaveCount(30);await emit(page,'open');expired=true;
   await page.getByRole('button',{name:'Refresh dashboard'}).click();await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+  await expect(page.locator('.topbar .connection')).toHaveText(status===401 ? 'Sign in required' : 'Access denied');
   const before=calls;await page.clock.fastForward(180000);expect(calls).toBe(before);expect((await page.evaluate(()=>(window as unknown as {logFeeds:()=>{readyState:number}[]}).logFeeds())).every(f=>f.readyState===2)).toBe(true);
+  expired=false;
+  await page.getByLabel('Refresh dashboard').click();
+  await expect(page.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
+  await emit(page,'open');
+  await expect(page.locator('.topbar .connection')).toHaveText('Live');
 });
 
 test('quiet OPEN SSE never falls back; failed reconnection polls at most every 30s and recovers',async({page})=>{
@@ -163,5 +169,35 @@ test('mobile layout wraps long entries, supports landscape and captures iPhone s
     await mkdir('docs/screenshots',{recursive:true});await page.screenshot({path:'docs/screenshots/logs-long-entry.png'});
     await page.getByRole('button',{name:/Log filters/}).click();await page.screenshot({path:'docs/screenshots/logs-filters.png'});await page.getByRole('button',{name:'Close sheet'}).click();
     await page.getByRole('button',{name:'Log actions',exact:true}).click();await page.getByRole('button',{name:'Clear retained logs…',exact:true}).click();await page.screenshot({path:'docs/screenshots/logs-clear.png'});
+  }
+});
+
+test('cookie lists stay masked in rendered messages, clipboard and both exports',async({page})=>{
+  await controlledLogs(page);
+  const entry=record(31,'Cookie: service=firstDemo; session=secondDemo');
+  await page.route('**/logs/export?*',route=>route.fulfill({contentType:'application/x-ndjson',body:entry.line}));
+  await page.goto('/mobile/#logs');
+  await expect(rows(page)).toHaveCount(30);
+  await emit(page,'open');
+  await emit(page,'message',[entry]);
+  const row=page.locator('[data-seq="31"]');
+  await row.locator('.log-entry').click();
+  await expect(row).toContainText('Cookie=<redacted>');
+  await expect(row).not.toContainText(/firstDemo|secondDemo/);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async(text:string)=>{Object.assign(window,{copiedLog:text});}
+  }}));
+  await row.getByRole('button',{name:'Copy full entry'}).click();
+  const copied=await page.evaluate(()=>(window as unknown as {copiedLog:string}).copiedLog);
+  expect(copied).toContain('Cookie=<redacted>');
+  expect(copied).not.toMatch(/firstDemo|secondDemo/);
+  for(const name of ['Export plain log','Export JSON / NDJSON']){
+    await page.getByRole('button',{name:'Log actions',exact:true}).click();
+    const promise=page.waitForEvent('download');
+    await page.getByRole('button',{name,exact:true}).click();
+    const stream=await (await promise).createReadStream();
+    let value='';
+    for await (const chunk of stream!) value+=chunk.toString();
+    expect(value).toEqual(copied);
   }
 });

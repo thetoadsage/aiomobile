@@ -15,7 +15,7 @@ function Freshness({at}:{at?:number}) {
 }
 export function Status<T>({ resource, loginUrl }: { resource: Resource<T>; loginUrl: string }) {
   if (resource.loading) return <div className="skeletons" role="status" aria-label="Loading monitoring data"><div/><div/></div>;
-  if (resource.error) return <div className="notice error" role="alert"><div><strong>{[401,403].includes(resource.error.status) ? 'Authentication expired' : resource.data ? 'Updates unavailable' : 'Unable to load'}</strong><p>{resource.error.message}</p><Freshness at={resource.updatedAt}/></div>{[401,403].includes(resource.error.status) ? <a className="button" href={loginUrl}>Sign in</a> : <button onClick={resource.refresh}>Retry</button>}</div>;
+  if (resource.error) return <div className="notice error" role="alert"><div><strong>{resource.error.status===403 ? 'Access denied' : resource.error.status===401 ? 'Authentication expired' : resource.data ? 'Updates unavailable' : 'Unable to load'}</strong><p>{resource.error.message}</p><Freshness at={resource.updatedAt}/></div>{[401,403].includes(resource.error.status) ? <a className="button" href={loginUrl}>Sign in</a> : <button onClick={resource.refresh}>Retry</button>}</div>;
   if(resource.refreshing && resource.data) return <span className="refresh-hint" role="status">Refreshing…</span>;
   if (resource.mode === 'polling') return <div className="notice" role="status"><div>REST fallback · live connection reconnecting.<br/><Freshness at={resource.updatedAt}/></div></div>;
   if(resource.mode==='disconnected' && resource.data) return <div className="notice" role="status"><div>Connection lost. Showing the last snapshot.<br/><Freshness at={resource.updatedAt}/></div></div>;

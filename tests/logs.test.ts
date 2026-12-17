@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../src/api/client';
-import { logExportUrl } from '../src/api/logs';
+import { logExportUrl, maskedExport } from '../src/api/logs';
 import { LOG_CAP, LOG_LEVELS, logQuery, mergeLogs, parseLog, safeLogLine, validLogSnapshot } from '../src/lib/logs';
 import { logRecords } from './fixtures';
 afterEach(()=>vi.unstubAllGlobals());
@@ -44,5 +44,43 @@ describe('upstream log contract and bounded client window',()=>{
   it('recognizes an existing-session login redirect as expired authentication',async()=>{
     const response=new Response('<html>Login</html>');Object.defineProperties(response,{redirected:{value:true},url:{value:'https://example.test/login?next=%2Fmobile%2F'}});
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response));await expect(request('','/logs')).rejects.toMatchObject({status:401});
+  });
+});
+
+describe('sensitive headers and incremental downloads', () => {
+  it.each(['Cookie: sid=first; session=second','Set-Cookie: sid=first; other=second',
+    'Proxy-Authorization: Digest username=first, response=second',
+    'Authorization: Bearer first second','X-API-Key: first second'])('masks all of %s',header=>{
+    const raw = JSON.stringify({msg:header,details:[header]});
+    const row = parseLog(1,raw)!;
+    for (const value of [row.message,row.line,safeLogLine(header)]) {
+      expect(value).toContain('<redacted>');
+      expect(value).not.toMatch(/first|second/);
+    }
+  });
+
+  it.each(['log','json'] as const)('handles arbitrary UTF-8 boundaries and a final partial line in %s',async format=>{
+    const input = '測試 🌎 Cookie: a=first; b=second\n\n{"msg":"Authorization: Basic third"}';
+    const bytes = new TextEncoder().encode(input);
+    const stream = new ReadableStream<Uint8Array>({start(controller){
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    }});
+    const blob = await maskedExport(stream.getReader(),format);
+    expect(await blob.text()).toBe('測試 🌎 Cookie=<redacted>\n\n{"msg":"Authorization=<redacted>"}');
+    expect(stream.locked).toBe(false);
+  });
+
+  it('flushes large output in order and cancels oversized input',async()=>{
+    const line = 'A'.repeat(4096)+' Cookie: sid=first; session=second\n';
+    const blob = await maskedExport(new Response(line.repeat(40)).body!.getReader(),'log');
+    expect(await blob.text()).toBe((safeLogLine(line.trim())+'\n').repeat(40));
+    const cancel=vi.fn();
+    const stream = new ReadableStream<Uint8Array>({start(controller){
+      controller.enqueue(new Uint8Array(20*1024*1024+1));
+    },cancel});
+    await expect(maskedExport(stream.getReader(),'log')).rejects.toThrow('20 MB');
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
   });
 });

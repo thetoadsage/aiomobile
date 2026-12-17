@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Reliability and performance
+
+- Show connection and access problems for the current screen. Break live charts across interruptions and show seconds on short time ranges.
+- Open provider alerts with the same 24-hour period as Overview. Restore keyboard focus after cancelling a stream stop.
+- Mask full cookie and authorization header lines in log messages, copies and downloads. Process downloads incrementally with the existing 20 MiB limit.
+- Skip requests for hidden System, Recent warnings and Bandwidth sections. Keep sample history only for live charts and cancel pending monitoring reads when the app goes into the background.
+- Refresh Library results promptly during imports, batch availability counts and return to a valid page when results shrink.
+
 ### Streams
 
 - Hide transfers below 64 KiB (shown as 64 KB in the app) from active cards, Overview counts and history by default. **More → Settings → Streams → Show all transfers** restores them, with a saved preference and a current-visit fallback when storage is unavailable. Throughput, bandwidth totals and server records are unchanged.

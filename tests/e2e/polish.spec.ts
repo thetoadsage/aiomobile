@@ -55,6 +55,7 @@ test('expired authentication closes a live feed and suspends retries',async({pag
   await page.goto('/mobile/#streams');await expect(page.locator('.stream-card')).toHaveCount(2);
   await emit(page,'/streams/',liveStreams);await emit(page,'/usenet/',liveUsenet);unauthorized=true;
   await page.getByRole('button',{name:'Refresh dashboard'}).click();await expect(page.getByText('Authentication expired')).toBeVisible();
+  await expect(page.locator('.topbar .connection')).toHaveText('Sign in required');
   await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();await expect(page.locator('.stream-card')).toHaveCount(2);
   const before=calls;await page.clock.fastForward(120000);expect(calls).toBe(before);
 });
@@ -127,9 +128,12 @@ test('idle providers with cold sockets and stale rates never need attention',asy
 });
 
 test('bottom bar stays at viewport bottom on short and long tabs',async({page})=>{
+  // Start with an actual resize. Reapplying the iPhone preset's initial 844px
+  // height can leave WebKit's layout viewport at 664px while innerHeight is 844.
   await page.goto('/mobile/');
-  for(const height of [844,724,900]) {
+  for(const height of [724,844,900]) {
     await page.setViewportSize({width:390,height});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.clientHeight)).toBe(height);
     for(const tab of ['Overview','Streams','More','Usenet','Logs']) {
       await page.getByRole('link',{name:tab,exact:true}).click();
       await expect.poll(()=>page.locator('.bottom-nav').evaluate(el=>Math.abs(el.getBoundingClientRect().bottom-innerHeight))).toBeLessThan(1);
@@ -213,4 +217,43 @@ test('capture major screens at iPhone dimensions with synthetic data',async({pag
     await page.screenshot({path:`docs/screenshots/${file}.png`});
     await page.screenshot({path:`docs/screenshots/${file}-full.png`,fullPage:true});
   }
+});
+
+test('a resumed throughput chart keeps samples but breaks the line across sleep',async({page})=>{
+  await page.clock.install();
+  await controlledFeeds(page);
+  await page.goto('/mobile/#usenet');
+  await expect(page.locator('.chart').first()).toContainText('Collecting live samples');
+  await page.clock.fastForward(3000);
+  await emit(page,'/usenet/',liveUsenet);
+  const chart=page.locator('.chart').first();
+  await expect(chart.locator('polyline')).toHaveCount(1);
+  const visibility = (hidden:boolean) => page.evaluate(value=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await visibility(true);
+  await page.clock.fastForward(90000);
+  await visibility(false);
+  await expect(chart).toContainText('Monitoring interrupted');
+  await expect(chart.locator('circle')).toHaveCount(2);
+  await expect(chart.locator('polyline')).toHaveCount(1);
+});
+
+test('late SSE handshake failure reuses the seed until the next poll',async({page})=>{
+  await page.clock.install();
+  await controlledFeeds(page);
+  let calls=0;
+  await page.route('**/streams/live',route=>{
+    calls++;
+    return route.fulfill({json:{success:true,data:liveStreams}});
+  });
+  await page.goto('/mobile/#streams');
+  await expect(page.locator('.stream-card')).toHaveCount(2);
+  await fail(page,'/streams/');
+  await expect(page.locator('.topbar .connection')).toHaveText('REST fallback');
+  await page.clock.fastForward(8000);
+  expect(calls).toBe(1);
+  await page.clock.fastForward(8000);
+  await expect.poll(()=>calls).toBe(2);
 });
