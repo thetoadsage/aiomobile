@@ -15,9 +15,15 @@ Connects to your existing [AIOStreams](https://github.com/Viren070/AIOStreams) i
 
 ## A look inside
 
-| Overview | Streams | Usenet |
+Select any screenshot to view it at full size.
+
+| Overview | Streams | Stream details |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/readme/overview.png" width="240" alt="Overview with live activity, health and customizable sections"> | <img src="docs/screenshots/readme/streams.png" width="240" alt="Active streams with furthest file position and searchable history"> | <img src="docs/screenshots/readme/usenet.png" width="240" alt="Usenet throughput and provider connections grouped by priority"> |
+| <a href="docs/screenshots/readme/overview.jpg"><img src="docs/screenshots/readme/overview.jpg" width="260" alt="Active stream count, client throughput trend and Usenet health"></a> | <a href="docs/screenshots/readme/streams.jpg"><img src="docs/screenshots/readme/streams.jpg" width="260" alt="Episode title, media format and furthest file position"></a> | <a href="docs/screenshots/readme/stream-details.jpg"><img src="docs/screenshots/readme/stream-details.jpg" width="260" alt="Live speed chart with a gap for missing samples"></a> |
+
+| Usenet | Live connections | Logs |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/readme/usenet.jpg"><img src="docs/screenshots/readme/usenet.jpg" width="260" alt="Provider throughput, peak speed, article count and errors"></a> | <a href="docs/screenshots/readme/connections.jpg"><img src="docs/screenshots/readme/connections.jpg" width="260" alt="Providers grouped by priority with open and active connection counts"></a> | <a href="docs/screenshots/readme/logs.jpg"><img src="docs/screenshots/readme/logs.jpg" width="260" alt="Live log messages with search, level and module filters"></a> |
 
 <details>
 <summary>Indexers and settings</summary>
@@ -26,16 +32,16 @@ Connects to your existing [AIOStreams](https://github.com/Viren070/AIOStreams) i
 | :---: | :---: |
 | <img src="docs/screenshots/readme/indexers.png" width="240" alt="Indexer import outcomes, grab shares and success rates"> | <img src="docs/screenshots/readme/settings.png" width="240" alt="Light theme, appearance choices and Show all transfers setting"> |
 
-</details>
+<sub>These two examples use synthetic demo data.</sub>
 
-<sub>Captured December 16, 2026, with synthetic demo data.</sub>
+</details>
 
 ## What you can do
 
-- **See what’s streaming.** Live speeds, furthest observed file position and searchable session history. Tiny transfers stay hidden by default; show them in Settings.
+- **See what’s streaming.** Follow live speeds and file positions, or search past sessions. Stream cards show episode names and use matching Media Info records for video and audio details.
 - **Watch Usenet activity.** Provider priority groups, live connections, throughput and retained usage charts.
 - **Check imports and health.** Indexer outcomes, success rates, addon error/response-time charts, background tasks and media information.
-- **Make it yours.** Six themes, customizable Overview sections and a Home Screen app on iPhone.
+- **Make it yours.** Six themes, customizable layouts for Overview, Streams and Usenet and a Home Screen app on iPhone.
 
 Static frontend, no separate backend. Monitoring data stays out of the offline cache.
 
