@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../src/api/client';
-import { logExportUrl, maskedExport } from '../src/api/logs';
+import { logExportUrl, buildLogExport } from '../src/api/logs';
 import { LOG_CAP, LOG_LEVELS, logQuery, mergeLogs, parseLog, safeLogLine, validLogSnapshot } from '../src/lib/logs';
 import { logRecords } from './fixtures';
 afterEach(()=>vi.unstubAllGlobals());
@@ -31,7 +31,7 @@ describe('upstream log contract and bounded client window',()=>{
     for(const format of ['log','json'] as const){const url=new URL(logExportUrl('https://example.test',filters,format));expect(url.pathname).toBe('/api/v1/dashboard/logs/export');expect(url.searchParams.get('format')).toBe(format);expect(url.searchParams.get('module')).toBe('nntp,usenet');expect(url.searchParams.get('q')).toBe(filters.q);}
     expect(logQuery({q:'hello',regex:false})).not.toContain('regex');
   });
-  it('masks nested credentials, auth headers, URL params and prose before copy/export',()=>{
+  it('masks nested credentials, auth headers, URL params and prose on export',()=>{
     const raw=JSON.stringify({msg:'Bearer abc123 password=hidden https://user:pass@example.test/?token=tok',metadata:{headers:{cookie:'session'},nested:[{api_key:'key',password:'pass'}]}});
     const safe=safeLogLine(raw);expect(safe).toContain('<redacted>');expect(safe).not.toMatch(/abc123|hidden|:pass@|=tok|"session"|"key"|"pass"/);
     expect(JSON.parse(safe).metadata.headers).toBe('<redacted>');
@@ -48,12 +48,20 @@ describe('upstream log contract and bounded client window',()=>{
 });
 
 describe('sensitive headers and incremental downloads', () => {
+  it('preserves original bytes for raw exports',async()=>{
+    const raw=' { "token": "demo" }\r\nCookie: demo=測試';
+    const blob=await buildLogExport(new Response(raw).body!.getReader(),'log',false);
+    expect(await blob.text()).toBe(raw);
+  });
   it.each(['Cookie: sid=first; session=second','Set-Cookie: sid=first; other=second',
     'Proxy-Authorization: Digest username=first, response=second',
     'Authorization: Bearer first second','X-API-Key: first second'])('masks all of %s',header=>{
     const raw = JSON.stringify({msg:header,details:[header]});
     const row = parseLog(1,raw)!;
-    for (const value of [row.message,row.line,safeLogLine(header)]) {
+    expect(row.message).toBe(header);
+    expect(row.line).toBe(raw);
+    expect(row.metadata.details).toEqual([header]);
+    for (const value of [safeLogLine(raw),safeLogLine(header)]) {
       expect(value).toContain('<redacted>');
       expect(value).not.toMatch(/first|second/);
     }
@@ -66,20 +74,20 @@ describe('sensitive headers and incremental downloads', () => {
       for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
       controller.close();
     }});
-    const blob = await maskedExport(stream.getReader(),format);
+    const blob = await buildLogExport(stream.getReader(),format);
     expect(await blob.text()).toBe('測試 🌎 Cookie=<redacted>\n\n{"msg":"Authorization=<redacted>"}');
     expect(stream.locked).toBe(false);
   });
 
   it('flushes large output in order and cancels oversized input',async()=>{
     const line = 'A'.repeat(4096)+' Cookie: sid=first; session=second\n';
-    const blob = await maskedExport(new Response(line.repeat(40)).body!.getReader(),'log');
+    const blob = await buildLogExport(new Response(line.repeat(40)).body!.getReader(),'log');
     expect(await blob.text()).toBe((safeLogLine(line.trim())+'\n').repeat(40));
     const cancel=vi.fn();
     const stream = new ReadableStream<Uint8Array>({start(controller){
       controller.enqueue(new Uint8Array(20*1024*1024+1));
     },cancel});
-    await expect(maskedExport(stream.getReader(),'log')).rejects.toThrow('20 MB');
+    await expect(buildLogExport(stream.getReader(),'log')).rejects.toThrow('20 MB');
     expect(cancel).toHaveBeenCalledOnce();
     expect(stream.locked).toBe(false);
   });

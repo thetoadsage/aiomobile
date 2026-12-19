@@ -78,7 +78,7 @@ Search messages and metadata. Choose **Warn & up** for warnings, errors and fata
 
 - Open **Filters** to combine levels, select several modules or use a regular expression. On short landscape screens, use this menu instead of the quick selectors.
 - Tap **Pause** to read while entries collect. Use **Latest** to return to the newest lines when scrolled up.
-- Expand a row to copy it. The actions menu exports matching retained entries, including entries outside the visible list. Both export formats contain one record per line. Narrow the filters if the download exceeds 20 MiB.
+- The viewer and clipboard preserve what AIOStreams sends, including any secrets. Expand a row to copy it. **Redact sensitive data in exports** starts checked each time you open **Log actions**. Uncheck it for a raw download. The actions menu exports matching retained entries, including entries outside the visible list. Both export formats contain one record per line. Narrow the filters if the download exceeds 20 MiB.
 
 **Clear retained logs** removes the server’s entire retained buffer, even with filters applied. It asks for confirmation. Review copied or exported logs before sharing them because automatic masking can miss private details.
 

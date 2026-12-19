@@ -35,9 +35,9 @@ test('snapshot, sequence deduplication, expand/copy and live appends',async({pag
   await emit(page,'message',[record(31),record(31),record(29)]);await expect(rows(page)).toHaveCount(31);
   await emit(page,'error');await expect(page.locator('.log-controls')).toContainText('Reconnecting');await emit(page,'open');await emit(page,'message',[record(31),record(32)]);await expect(rows(page)).toHaveCount(32);
   await page.locator('.log-list').evaluate(el=>{el.scrollTop=0;});await rows(page).first().getByRole('button').first().click();
-  await expect(rows(page).first().locator('pre')).toContainText('<redacted>');expect(await rows(page).first().innerText()).not.toContain('fixture-only-secret');
+  await expect(rows(page).first().locator('pre')).toContainText('fixture-only-secret');
   await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async(text:string)=>{Object.assign(window,{copiedLog:text});}},configurable:true});});
-  await page.getByRole('button',{name:'Copy full entry',exact:true}).click();const copied=await page.evaluate(()=>(window as unknown as {copiedLog:string}).copiedLog);expect(copied).toContain('<redacted>');expect(copied).not.toMatch(/fixture-only-secret|fixture-key/);
+  await page.getByRole('button',{name:'Copy full entry',exact:true}).click();const copied=await page.evaluate(()=>(window as unknown as {copiedLog:string}).copiedLog);expect(copied).toContain('fixture-only-secret');
 });
 const locationUrl=`http://127.0.0.1:${process.env.AIOMOBILE_TEST_PORT || 4174}`;
 
@@ -172,7 +172,7 @@ test('mobile layout wraps long entries, supports landscape and captures iPhone s
   }
 });
 
-test('cookie lists stay masked in rendered messages, clipboard and both exports',async({page})=>{
+test('cookie lists remain visible and export redaction resets on reopen',async({page})=>{
   await controlledLogs(page);
   const entry=record(31,'Cookie: service=firstDemo; session=secondDemo');
   await page.route('**/logs/export?*',route=>route.fulfill({contentType:'application/x-ndjson',body:entry.line}));
@@ -182,22 +182,27 @@ test('cookie lists stay masked in rendered messages, clipboard and both exports'
   await emit(page,'message',[entry]);
   const row=page.locator('[data-seq="31"]');
   await row.locator('.log-entry').click();
-  await expect(row).toContainText('Cookie=<redacted>');
-  await expect(row).not.toContainText(/firstDemo|secondDemo/);
+  await expect(row).toContainText('Cookie: service=firstDemo; session=secondDemo');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async(text:string)=>{Object.assign(window,{copiedLog:text});}
   }}));
   await row.getByRole('button',{name:'Copy full entry'}).click();
   const copied=await page.evaluate(()=>(window as unknown as {copiedLog:string}).copiedLog);
-  expect(copied).toContain('Cookie=<redacted>');
-  expect(copied).not.toMatch(/firstDemo|secondDemo/);
+  expect(copied).toEqual(entry.line);
   for(const name of ['Export plain log','Export JSON / NDJSON']){
     await page.getByRole('button',{name:'Log actions',exact:true}).click();
+    const toggle=page.getByRole('checkbox',{name:'Redact sensitive data in exports'});
+    await expect(toggle).toBeChecked();
+    if(name==='Export plain log') await toggle.uncheck();
     const promise=page.waitForEvent('download');
     await page.getByRole('button',{name,exact:true}).click();
     const stream=await (await promise).createReadStream();
     let value='';
     for await (const chunk of stream!) value+=chunk.toString();
-    expect(value).toEqual(copied);
+    if(name==='Export plain log') expect(value).toEqual(copied);
+    else {
+      expect(value).toContain('<redacted>');
+      expect(value).not.toMatch(/firstDemo|secondDemo/);
+    }
   }
 });

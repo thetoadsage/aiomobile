@@ -69,7 +69,7 @@ At most two lookups run together. The in-memory cache holds up to 100 results fo
 | --- | --- |
 | `/logs` | Initial view requests 200 records in ascending order. Overview requests five recent warnings, errors or fatal entries. |
 | `/logs/stream` | Each event carries a sequence ID and a raw log line. Replayed sequences are deduplicated. |
-| `/logs/export` | Both `format=log` and `format=json` return newline-delimited records. The client masks lines and limits the response to 20 MiB. |
+| `/logs/export` | Both `format=log` and `format=json` return newline-delimited records. The client masks lines by default on export only and limits the response to 20 MiB. |
 | `POST /logs/clear` | After confirmation, sends `{"confirm":true}` and clears the whole server buffer regardless of filters. |
 
 Search uses `q`, optional `regex=true` and comma-separated `level` and `module` values. The viewer derives module names from received entries. Exports use the current filters against retained server records.

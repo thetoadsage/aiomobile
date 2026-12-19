@@ -40,12 +40,11 @@ export function safeLogLine(line: string): string {
 }
 export function parseLog(seq: number, line: string, record?: LogRecord): LogEntry | undefined {
   if(!Number.isSafeInteger(seq) || seq<=0) return;
-  const safeLine = safeLogLine(line);
   let parsed: Record<string,unknown> = {};
-  try { const value: unknown=JSON.parse(safeLine); if(object(value)) parsed=value; } catch { /* Preserve plain-text upstream records. */ }
+  try { const value: unknown=JSON.parse(line); if(object(value)) parsed=value; } catch { /* Preserve plain-text upstream records. */ }
   const { time, level, module, msg, ...metadata }=parsed;
   const ts=record?.ts ?? (typeof time==='number' ? time : typeof time==='string' ? Date.parse(time) : NaN);
-  return {seq,ts,level:typeof level==='string' ? level : record?.level ?? 'info',module:typeof module==='string' ? module : record?.module && maskLogText(record.module),message:typeof msg==='string' ? msg : Object.keys(parsed).length ? '(structured log entry)' : safeLine,metadata,line:safeLine};
+  return {seq,ts,level:typeof level==='string' ? level : record?.level ?? 'info',module:typeof module==='string' ? module : record?.module,message:typeof msg==='string' ? msg : Object.keys(parsed).length ? '(structured log entry)' : line,metadata,line};
 }
 export function mergeLogs(previous: LogEntry[], incoming: LogEntry[], cap=LOG_CAP): LogEntry[] {
   const records=new Map(previous.map(row=>[row.seq,row]));
